@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onigiri que Rende — guia de renda extra com onigiri</title>
+<meta name="description" content="O guia prático para fazer, embalar, precificar e vender onigiri como renda extra. Receita do arroz, recheios de salmão, atum e pernil, e calculadora de preço.">
+<meta property="og:title" content="Onigiri que Rende">
+<meta property="og:description" content="Fazer, embalar, precificar e vender onigiri como renda extra.">
+<meta property="og:image" content="img/hero.jpg">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0a; --bg-2:#141414; --ink:#f4efe6; --ink-2:#b9b1a6; --line:#2a2a2a;
+  --red:#c1121f; --red-2:#e5383b; --paper:#f4efe6; --paper-ink:#141414; --paper-ink-2:#5a534b;
+  --serif:"Shippori Mincho B1","Noto Serif JP",Georgia,serif;
+  --sans:"Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{width:min(1120px,100% - 32px);margin-inline:auto}
+.narrow{width:min(760px,100% - 32px);margin-inline:auto}
+h1,h2,h3{font-family:var(--serif);font-weight:800;line-height:1.12;margin:0}
+h2{font-size:clamp(30px,5vw,48px)}
+h3{font-size:22px}
+p{margin:0 0 1em}
+.jp{font-family:var(--serif);color:var(--red-2);letter-spacing:.2em;font-size:14px;display:block;margin-bottom:14px}
+.muted{color:var(--ink-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 28px;border-radius:999px;background:var(--red);color:#fff;font-weight:700;text-decoration:none;font-size:17px;transition:background .2s,transform .2s}
+.btn:hover{background:var(--red-2)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+section{padding:96px 0}
+@media (max-width:640px){section{padding:72px 0}}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:rgba(10,10,10,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:19px;text-decoration:none}
+.logo i{width:22px;height:22px;border-radius:50%;background:var(--red);display:inline-block}
+.top .btn{min-height:40px;padding:0 18px;font-size:15px}
+
+/* hero */
+.hero{position:relative;padding:0;min-height:min(92vh,820px);display:flex;align-items:flex-end;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.92) 0%,rgba(10,10,10,.7) 38%,rgba(10,10,10,0) 70%),linear-gradient(0deg,rgba(10,10,10,1) 0%,rgba(10,10,10,0) 35%)}
+.hero .wrap{position:relative;z-index:1;padding:120px 0 72px}
+.hero h1{font-size:clamp(46px,8vw,96px);max-width:9ch}
+.hero h1 em{font-style:normal;color:var(--red-2)}
+.hero p.lead{font-size:clamp(18px,2.2vw,21px);max-width:30ch;margin:22px 0 30px;color:var(--ink)}
+.hero .meta{margin-top:18px;font-size:14px;color:var(--ink-2)}
+@media (max-width:760px){
+  .hero{min-height:auto;display:block}
+  .hero img{position:relative;height:auto;aspect-ratio:16/10;object-position:65% 50%}
+  .hero::after{background:linear-gradient(0deg,rgba(10,10,10,1) 40%,rgba(10,10,10,0) 62%)}
+  .hero .wrap{padding:0 0 56px;margin-top:-16px}
+}
+
+/* strip */
+.strip{border-block:1px solid var(--line);padding:22px 0;background:var(--bg-2)}
+.strip ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:center;font-size:15px;color:var(--ink-2)}
+.strip li::before{content:"●";color:var(--red);margin-right:10px;font-size:10px;vertical-align:2px}
+
+/* why */
+.why .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}
+.why img{border-radius:var(--r)}
+@media (max-width:860px){.why .grid{grid-template-columns:1fr;gap:36px}}
+.facts{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:18px}
+.facts li{padding-left:22px;border-left:2px solid var(--red)}
+.facts b{display:block;font-family:var(--serif);font-size:19px}
+.src{font-size:12px;color:var(--ink-2)}
+.src a{color:var(--ink-2)}
+
+/* inside */
+.paper{background:var(--paper);color:var(--paper-ink)}
+.paper .muted{color:var(--paper-ink-2)}
+.paper .jp{color:var(--red)}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px;counter-reset:p}
+@media (max-width:900px){.parts{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.parts{grid-template-columns:1fr}}
+.part{background:#fff;border-radius:var(--r);padding:28px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.05)}
+.part::before{counter-increment:p;content:counter(p,decimal-leading-zero);font-family:var(--serif);font-weight:800;color:var(--red);font-size:15px;display:block;margin-bottom:12px}
+.part h3{margin-bottom:10px}
+.part p{font-size:15.5px;color:var(--paper-ink-2);margin:0}
+
+/* rhythm */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:48px;border-top:1px solid var(--line)}
+@media (max-width:860px){.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+.step{padding:28px 24px 0 0}
+.step span{font-family:var(--serif);font-size:44px;color:var(--red);line-height:1}
+.step h3{margin:12px 0 8px;font-size:20px}
+.step p{font-size:15.5px;color:var(--ink-2)}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;margin-top:40px}
+@media (max-width:860px){.calc{grid-template-columns:1fr}}
+.card{background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r);padding:28px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:520px){.fields{grid-template-columns:1fr}}
+label{display:block;font-size:13.5px;color:var(--ink-2);margin-bottom:6px}
+input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#0d0d0d;color:var(--ink);font:500 17px var(--sans);padding:0 14px}
+input:focus{outline:2px solid var(--red);outline-offset:1px}
+.fields .full{grid-column:1/-1}
+.fields h4{grid-column:1/-1;margin:10px 0 -4px;font:700 13px var(--sans);color:var(--red-2);letter-spacing:.06em}
+.result{display:flex;flex-direction:column;gap:18px}
+.result .big{font-family:var(--serif);font-size:56px;line-height:1;color:var(--ink)}
+.result dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:10px 16px;font-size:16px}
+.result dt{color:var(--ink-2)}
+.result dd{margin:0;text-align:right;font-weight:700}
+.note{font-size:13.5px;color:var(--ink-2)}
+
+/* testimonials */
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:44px}
+@media (max-width:900px){.tgrid{grid-template-columns:1fr}}
+.t{background:#fff;border-radius:var(--r);padding:28px;position:relative}
+.t q{display:block;font-family:var(--serif);font-size:20px;line-height:1.4;quotes:none;margin-bottom:18px}
+.t .who{font-size:14px;color:var(--paper-ink-2)}
+.tag{position:absolute;top:14px;right:14px;font-size:11px;font-weight:700;background:#fff3cd;color:#6b4e00;padding:3px 8px;border-radius:999px}
+
+/* fit */
+.fit{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:40px}
+@media (max-width:760px){.fit{grid-template-columns:1fr}}
+.fit ul{margin:0;padding-left:20px}
+.fit li{margin-bottom:10px}
+.fit .card h3{margin-bottom:16px}
+
+/* offer */
+.offer{text-align:center}
+.offer .box{max-width:620px;margin:40px auto 0;background:var(--bg-2);border:1px solid var(--line);border-radius:28px;padding:44px 32px;position:relative;overflow:hidden}
+.offer .box::before{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:var(--red);opacity:.16;top:-140px;right:-100px}
+.offer .price{font-family:var(--serif);font-size:72px;line-height:1;margin:18px 0 6px}
+.offer .price small{font-size:26px;vertical-align:28px;margin-right:4px}
+.offer ul{text-align:left;list-style:none;padding:0;margin:28px 0;display:grid;gap:12px}
+.offer li{padding-left:30px;position:relative}
+.offer li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:50%;background:var(--red)}
+.guarantee{margin-top:22px;font-size:14px;color:var(--ink-2)}
+
+/* faq */
+details{border-bottom:1px solid #ddd5c9;padding:20px 0}
+details summary{cursor:pointer;font-family:var(--serif);font-weight:800;font-size:20px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:var(--red);font-size:26px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin:14px 0 0;color:var(--paper-ink-2)}
+
+footer{padding:48px 0 64px;font-size:13.5px;color:var(--ink-2);border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#"><i aria-hidden="true"></i>Onigiri que Rende</a>
+    <a class="btn" href="#guia">Quero o guia</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <img src="img/hero.jpg" alt="Onigiri partido ao meio com recheio cremoso de salmão, sobre bandeja laqueada vermelha e preta">
+  <div class="wrap">
+    <span class="jp">おにぎり · ONIGIRI</span>
+    <h1>Onigiri que <em>Rende</em></h1>
+    <p class="lead">O guia para fazer, embalar e vender onigiri como renda extra, a partir da sua cozinha.</p>
+    <a class="btn" href="#guia">Quero o guia por R$ 27</a>
+    <p class="meta">PDF de leitura rápida · calculadora de preço · acesso imediato</p>
+  </div>
+</section>
+
+<div class="strip">
+  <ul class="wrap">
+    <li>Receita do arroz com proporção certa</li>
+    <li>Salmão, atum e pernil</li>
+    <li>Embalagem que mantém a alga crocante</li>
+    <li>Preço calculado, não chutado</li>
+  </ul>
+</div>
+
+<section class="why" id="por-que">
+  <div class="wrap grid">
+    <div>
+      <span class="jp">なぜ今 · POR QUE AGORA</span>
+      <h2>Comida de séculos no Japão, tendência agora em São Paulo.</h2>
+      <p class="muted" style="margin-top:20px">Onigiri é a comida de mão do Japão: arroz, um recheio no meio e uma faixa de alga. Barato de produzir, fácil de padronizar e bonito de fotografar. Por isso cabe tão bem numa renda extra feita em casa.</p>
+      <ul class="facts" id="facts">
+        <li><b>Embrulhado em alga desde o período Edo</b>A folha de nori se espalhou no fim do século 17. O filme que separa a alga do arroz, e mantém a crocância, veio das lojas de conveniência japonesas em 1978. <span class="src">Fonte: <a href="https://japan-food.jetro.go.jp/en/feature/detail/716.html" rel="noopener">JETRO</a></span></li>
+        <li><b>Tem até data: 18 de junho</b>O Dia do Onigiri foi criado pela cidade de Nakanoto, onde arqueólogos acharam arroz carbonizado em formato triangular. <span class="src">Fonte: <a href="https://en.wikipedia.org/wiki/Onigiri" rel="noopener">Wikipedia</a></span></li>
+        <li><b>Chegou ao cardápio paulistano</b>Em novembro de 2026, a Band noticiou o onigiri como tendência em São Paulo, e redes como a Papila Deli colocaram o bolinho no cardápio. <span class="src">Fontes: <a href="https://www.band.com.br/gastronomia/onigiri-vira-tendencia-em-sp-saiba-onde-comer" rel="noopener">Band</a>, <a href="https://gironews.com/food-service/onigiri-chega-ao-cardapio-da-papila-deli/" rel="noopener">GiroNews</a></span></li>
+      </ul>
+    </div>
+    <img src="img/sol.jpg" alt="Onigiri aberto ao meio diante de um sol vermelho, em fundo preto" loading="lazy">
+  </div>
+</section>
+
+<section class="paper" id="conteudo">
+  <div class="wrap">
+    <span class="jp">中身 · O QUE TEM NO GUIA</span>
+    <h2>Seis partes, do arroz ao preço.</h2>
+    <div class="parts">
+      <article class="part"><h3>Contexto</h3><p>De onde vem o onigiri, por que ele é triangular e o que o japonês espera de um bom bolinho.</p></article>
+      <article class="part"><h3>O hype</h3><p>Quem está vendendo onigiri no Japão, lá fora e no Brasil, e o que dá para aprender com cada um.</p></article>
+      <article class="part"><h3>O arroz</h3><p>Arroz japonês, água, sal ou tempero de shari. Proporção de arroz, recheio e alga, grama por grama.</p></article>
+      <article class="part"><h3>Três recheios</h3><p>Salmão cremoso, o carro-chefe. Atum com maionese japonesa. Pernil desfiado com shoyu e gengibre.</p></article>
+      <article class="part"><h3>Alga e embalagem</h3><p>Como montar o triângulo, quando colocar o nori e qual embalagem segura a crocância até a entrega.</p></article>
+      <article class="part"><h3>Preço e venda</h3><p>Custo por unidade, margem, taxa de app e como vender no condomínio, no trabalho e por encomenda.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="rotina">
+  <div class="wrap">
+    <span class="jp">流れ · NA PRÁTICA</span>
+    <h2>Uma renda extra que cabe no fim de semana.</h2>
+    <div class="steps">
+      <div class="step"><span>一</span><h3>Teste em casa</h3><p>Faça um lote pequeno com a receita base e acerte o ponto do arroz na balança.</p></div>
+      <div class="step"><span>二</span><h3>Calcule</h3><p>Coloque seus preços de mercado na calculadora e saia com o preço de venda.</p></div>
+      <div class="step"><span>三</span><h3>Venda para perto</h3><p>Vizinhos, colegas, grupo do condomínio. Encomenda antes, produção depois.</p></div>
+      <div class="step"><span>四</span><h3>Repita o que vende</h3><p>Fique com os dois sabores que mais saem e aumente o lote aos poucos.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="calculadora" style="background:var(--bg-2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <span class="jp">計算 · CALCULADORA</span>
+    <h2>Quanto custa o seu onigiri?</h2>
+    <p class="muted" style="margin-top:16px;max-width:60ch">Esta é a calculadora que vem no guia. Coloque o preço que você paga no seu mercado. Os campos já vêm com a receita base do guia.</p>
+    <div class="calc">
+      <form class="card fields" id="calc" autocomplete="off" onsubmit="return false">
+        <h4>ARROZ</h4>
+        <div><label for="arrozKg">Arroz japonês (R$ por kg)</label><input id="arrozKg" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex.: preço do seu mercado"></div>
+        <div><label for="arrozG">Arroz cru por unidade (g)</label><input id="arrozG" type="number" inputmode="decimal" step="1" min="0" value="50"></div>
+        <h4>RECHEIO</h4>
+        <div><label for="rechKg">Recheio pronto (R$ por kg)</label><input id="rechKg" type="number" inputmode="decimal" step="0.01" min="0" placeholder="salmão, atum ou pernil"></div>
+        <div><label for="rechG">Recheio por unidade (g)</label><input id="rechG" type="number" inputmode="decimal" step="1" min="0" value="25"></div>
+        <h4>ALGA</h4>
+        <div><label for="noriPct">Pacote de nori (R$)</label><input id="noriPct" type="number" inputmode="decimal" step="0.01" min="0" placeholder="preço do pacote"></div>
+        <div><label for="noriFolhas">Folhas no pacote</label><input id="noriFolhas" type="number" inputmode="numeric" step="1" min="1" value="10"></div>
+        <h4>EMBALAGEM E EXTRAS</h4>
+        <div><label for="emb">Embalagem + etiqueta (R$ por unidade)</label><input id="emb" type="number" inputmode="decimal" step="0.01" min="0" placeholder="filme ou caixinha"></div>
+        <div><label for="extra">Gás, sal, tempero (R$ por unidade)</label><input id="extra" type="number" inputmode="decimal" step="0.01" min="0" placeholder="estimativa"></div>
+        <h4>VENDA</h4>
+        <div><label for="margem">Margem que você quer (%)</label><input id="margem" type="number" inputmode="decimal" step="1" min="0" max="90" placeholder="ex.: 50"></div>
+        <div><label for="taxa">Taxa do canal (%)</label><input id="taxa" type="number" inputmode="decimal" step="0.1" min="0" max="60" value="0"></div>
+        <div class="full"><label for="lote">Unidades por lote</label><input id="lote" type="number" inputmode="numeric" step="1" min="1" placeholder="quantas você faz por vez"></div>
+      </form>
+      <div class="card result" aria-live="polite">
+        <div><label>Preço sugerido por unidade</label><div class="big" id="outPreco">—</div></div>
+        <dl>
+          <dt>Custo por unidade</dt><dd id="outCusto">—</dd>
+          <dt>Sobra por unidade</dt><dd id="outLucro">—</dd>
+          <dt>Sobra por lote</dt><dd id="outLote">—</dd>
+        </dl>
+        <p class="note">Preço = custo ÷ (1 − margem − taxa). Uma folha de nori rende 3 faixas. A taxa do canal é a da maquininha ou do app de entrega que você usar. Sobra não desconta o seu tempo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="paper" id="relatos">
+  <div class="wrap">
+    <span class="jp">声 · RELATOS</span>
+    <h2>Quem já está fazendo.</h2>
+    <p class="muted" style="margin-top:16px;max-width:60ch">Relatos da turma de teste: o que fizeram, para quem venderam e o que mudariam.</p>
+    <div class="tgrid">
+      <figure class="t"><span class="tag">exemplo de formato</span><q>Comecei vendendo para o pessoal do escritório na sexta. O de salmão acabou primeiro, o de pernil foi a surpresa.</q><figcaption class="who">Nome, cidade · o que vende e onde</figcaption></figure>
+      <figure class="t"><span class="tag">exemplo de formato</span><q>O que mais me ajudou foi a calculadora. Eu estava cobrando menos do que gastava na embalagem.</q><figcaption class="who">Nome, cidade · o que vende e onde</figcaption></figure>
+      <figure class="t"><span class="tag">exemplo de formato</span><q>Faço por encomenda no grupo do condomínio. Anoto os pedidos na quinta e produzo no sábado de manhã.</q><figcaption class="who">Nome, cidade · o que vende e onde</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="pra-quem">
+  <div class="wrap">
+    <span class="jp">対象 · PARA QUEM É</span>
+    <h2>Para quem quer renda extra com a própria cozinha.</h2>
+    <div class="fit">
+      <div class="card"><h3>É para você se</h3><ul>
+        <li>quer uma renda extra sem largar o que faz hoje;</li>
+        <li>gosta de cozinhar e tem algumas horas no fim de semana;</li>
+        <li>quer começar pequeno, com pouco investimento e encomenda antes;</li>
+        <li>prefere um passo a passo direto a um curso longo.</li>
+      </ul></div>
+      <div class="card"><h3>Não é para você se</h3><ul>
+        <li>procura dinheiro garantido sem trabalho. Renda extra dá trabalho;</li>
+        <li>quer abrir um restaurante. O guia é para começar em casa;</li>
+        <li>quer receita de sushi. Aqui é onigiri, do jeito simples.</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="offer" id="guia" style="padding-top:24px">
+  <div class="wrap">
+    <span class="jp">ガイド · O GUIA</span>
+    <h2>Onigiri que Rende</h2>
+    <div class="box">
+      <p class="muted" style="margin:0">Guia em PDF + calculadora de preço</p>
+      <div class="price"><small>R$</small>27</div>
+      <p class="muted" style="margin:0">pagamento único · acesso imediato</p>
+      <ul>
+        <li>Contexto e hype do onigiri</li>
+        <li>Receita do arroz e proporção arroz, recheio e alga</li>
+        <li>Salmão, atum e pernil, passo a passo</li>
+        <li>Montagem, alga e embalagem</li>
+        <li>Calculadora de preço e roteiro de venda</li>
+      </ul>
+      <a class="btn" href="#" data-checkout>Comprar o guia</a>
+      <p class="guarantee">7 dias para pedir o dinheiro de volta, sem perguntas.</p>
+    </div>
+  </div>
+</section>
+
+<section class="paper" id="duvidas">
+  <div class="narrow">
+    <span class="jp">質問 · DÚVIDAS</span>
+    <h2 style="margin-bottom:24px">Perguntas frequentes</h2>
+    <details><summary>Preciso saber cozinhar comida japonesa?</summary><p>Não. Se você faz arroz, faz onigiri. O guia mostra o ponto do arroz e a montagem com fotos, passo a passo.</p></details>
+    <details><summary>Posso usar salmão cru?</summary><p>O guia ensina com salmão assado e desfiado, que é como o onigiri de salmão é feito no Japão e é mais seguro para vender. Peixe cru exige cuidados de temperatura e procedência que o guia não cobre.</p></details>
+    <details><summary>Preciso de CNPJ para vender?</summary><p>Para começar a testar com conhecidos, não. Para vender com frequência, o guia explica o caminho do MEI e os cuidados com a vigilância sanitária da sua cidade.</p></details>
+    <details><summary>Quanto vou ganhar?</summary><p>Depende do seu preço, do seu custo e de quantos você vende. Por isso o guia vem com a calculadora: você coloca os seus números e vê a sua sobra por unidade antes de começar.</p></details>
+    <details><summary>Como recebo o guia?</summary><p>Logo depois do pagamento, por e-mail, com o PDF e o link da calculadora.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Onigiri que Rende</span>
+    <span>Resultados dependem do seu preço, custo e volume de venda. Não há promessa de ganho.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const n=id=>{const v=parseFloat(($(id).value||"").replace(",","."));return isFinite(v)?v:null};
+  const brl=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  function calc(){
+    const arrozKg=n("arrozKg"),arrozG=n("arrozG"),rechKg=n("rechKg"),rechG=n("rechG"),
+          noriPct=n("noriPct"),noriFolhas=n("noriFolhas"),emb=n("emb"),extra=n("extra"),
+          margem=n("margem"),taxa=n("taxa")??0,lote=n("lote");
+    const needed=[arrozKg,arrozG,rechKg,rechG,noriPct,noriFolhas,emb,margem];
+    if(needed.some(v=>v===null)||noriFolhas<=0){["outPreco","outCusto","outLucro","outLote"].forEach(i=>$(i).textContent="—");return}
+    const custo=arrozKg*arrozG/1000+rechKg*rechG/1000+noriPct/noriFolhas/3+emb+(extra??0);
+    const den=1-(margem+taxa)/100;
+    $("outCusto").textContent=brl(custo);
+    if(den<=0){$("outPreco").textContent="—";$("outLucro").textContent="margem + taxa ≥ 100%";$("outLote").textContent="—";return}
+    const preco=custo/den, sobra=preco*(1-taxa/100)-custo;
+    $("outPreco").textContent=brl(preco);
+    $("outLucro").textContent=brl(sobra);
+    $("outLote").textContent=lote?brl(sobra*lote):"—";
+  }
+  $("calc").addEventListener("input",calc);calc();
+})();
+</script>
+</body>
+</html>
