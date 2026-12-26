@@ -92,6 +92,23 @@ export async function readCaptureToken(token: string | null | undefined): Promis
   return sameBytes(enc.encode(expected), enc.encode(token)) ? uid : null;
 }
 
+/**
+ * An agent's key (Muse, Claude, any MCP client) for one account: `brain_<account>.<version>.<sig>`.
+ * `version` is the account's session_version when the key was shown, so "sign out of other
+ * devices" and a password change retire it with the cookies (checked in server/tenant.ts).
+ */
+export async function agentToken(userId: string, version: number): Promise<string> {
+  return `brain_${userId}.${version}.${b64url(await hmac(`agent|${userId}|${version}`)).slice(0, 32)}`;
+}
+
+/** What an agent key vouches for (signature only; the version is checked against the database). */
+export async function readAgentToken(token: string | null | undefined): Promise<{ userId: string; version: number } | null> {
+  const m = /^brain_([0-9a-f-]{36})\.(\d{1,9})\.[A-Za-z0-9_-]{32}$/i.exec(token ?? "");
+  if (!m) return null;
+  const claims = { userId: m[1], version: Number(m[2]) };
+  return sameBytes(enc.encode(await agentToken(claims.userId, claims.version)), enc.encode(token!)) ? claims : null;
+}
+
 /** How long a password reset link works. */
 export const RESET_MINUTES = 30;
 

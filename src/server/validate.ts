@@ -42,7 +42,8 @@ export const referenceIdBody = z.object({ referenceId: uuid, note: text(2000).op
 export const projectCreate = z.object({ name: text(120).min(1), brief: text(5000).optional() });
 export const projectPatch = z.object({ name: text(120).min(1).optional(), brief: text(5000).nullable().optional(), status: z.enum(["open", "archived"]).optional() });
 
-export const captureBody = z.object({ input: text(10_000).min(1), note: text(5000).optional(), collectionId: uuid.optional() });
+// `understanding`: an agent's own reading of the material, checked against ProvidedUnderstandingSchema in the route.
+export const captureBody = z.object({ input: text(10_000).min(1), note: text(5000).optional(), collectionId: uuid.optional(), understanding: z.record(z.string(), z.unknown()).optional(), model: text(80).optional() });
 export const moodboardBody = z.object({ brief: text(2000).min(1) });
 export const thinkBody = z.object({ query: text(2000).min(1), history });
 export const assistBody = z.object({ idea: text(4000).min(1), history });

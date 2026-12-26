@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { withBase } from "@/lib/base-path";
+import { cn } from "@/lib/utils";
 import { useT } from "./lang-provider";
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -49,12 +50,13 @@ export function CopyField({ value }: { value: string }) {
 }
 
 /** A multi-line snippet (a config file) with one Copy action. */
-export function CopyBlock({ value }: { value: string }) {
+/** `wrap`: prose (a prompt to paste) wraps; code (a config) scrolls sideways. */
+export function CopyBlock({ value, wrap = false }: { value: string; wrap?: boolean }) {
   const d = useT();
   const [done, setDone] = useState(false);
   return (
     <div className="relative mt-3">
-      <pre className="overflow-x-auto rounded-[14px] bg-fill p-4 pr-20 font-mono text-[12.5px] leading-relaxed text-ink">{value}</pre>
+      <pre className={cn("rounded-[14px] bg-fill p-4 pr-20 font-mono text-[12.5px] leading-relaxed text-ink", wrap ? "whitespace-pre-wrap break-words" : "overflow-x-auto")}>{value}</pre>
       <button
         type="button"
         onClick={async () => {

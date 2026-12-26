@@ -63,7 +63,8 @@ export async function findByUrl(url: string): Promise<Reference | null> {
  * Capture from the big input: a URL becomes a reference to resolve; free text becomes a "text" reference
  * (an idea, a piece of copy, a note) that still gets understood and embedded.
  */
-export async function captureInput(input: string, opts: { note?: string; collectionId?: string } = {}) {
+/** `defer`: the caller runs the pipeline itself (with an agent's understanding), so nothing is queued. */
+export async function captureInput(input: string, opts: { note?: string; collectionId?: string; defer?: boolean } = {}) {
   const trimmed = input.trim();
   if (!trimmed) throw new Error("Empty input");
   const uid = await userId();
@@ -96,7 +97,7 @@ export async function captureInput(input: string, opts: { note?: string; collect
       .returning();
   }
   if (opts.collectionId) await addToCollection(opts.collectionId, inserted.id);
-  await enqueueIngest(inserted.id);
+  if (!opts.defer) await enqueueIngest(inserted.id);
   return { reference: inserted, duplicate: false as const };
 }
 

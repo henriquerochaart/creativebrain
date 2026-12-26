@@ -4,7 +4,7 @@ import { cache } from "react";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "./db/client";
 import { users } from "./db/schema";
-import { SESSION_COOKIE, readSessionClaims } from "@/lib/session";
+import { SESSION_COOKIE, agentToken, readAgentToken, readSessionClaims } from "@/lib/session";
 
 /**
  * Whose library a request reads and writes. Each account has its own: every owned table carries
@@ -46,6 +46,20 @@ export async function sessionUser(token: string | null | undefined): Promise<str
   const claims = await readSessionClaims(token);
   if (!claims) return null;
   return (await isCurrentVersion(claims.userId, claims.version)) ? claims.userId : null;
+}
+
+/** The account an agent key belongs to, or null: signed, and of the account's current version. */
+export async function agentUser(token: string | null | undefined): Promise<string | null> {
+  const claims = await readAgentToken(token);
+  if (!claims) return null;
+  return (await isCurrentVersion(claims.userId, claims.version)) ? claims.userId : null;
+}
+
+/** The signed-in account's agent key, as Ajustes shows it. */
+export async function myAgentToken(): Promise<string> {
+  const uid = await userId();
+  const [row] = await db.select({ v: users.sessionVersion }).from(users).where(eq(users.id, uid));
+  return agentToken(uid, row?.v ?? 0);
 }
 
 export async function userId(): Promise<string> {

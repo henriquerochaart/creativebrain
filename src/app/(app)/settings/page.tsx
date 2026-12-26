@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { env } from "@/server/env";
 import { publicOrigin } from "@/server/origin";
 import { currentUser } from "@/server/accounts";
+import { myAgentToken } from "@/server/tenant";
 import { captureToken } from "@/lib/session";
 import { logout } from "@/app/(auth)/actions";
 import { AccountActions } from "@/components/account-actions";
@@ -87,7 +88,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const origin = await publicOrigin();
   // Everything here is copied into a phone or a config file, so it must be the full public root.
   const root = `${origin}${env.basePath}`;
-  const apiKeySet = Boolean(env.apiKey);
   // A Shortcut cannot sign in: its URL carries the capture token, and, since it sends no language
   // cookie, a non-default reader language too.
   const user = await currentUser();
@@ -95,11 +95,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const shortcutUrl = /^https:\/\//.test(env.shortcutUrl) ? env.shortcutUrl : null;
   const st = s.steps;
   const steps = [st.create, st.share, st.fetch, st.options, st.notify];
-  const mcpConfig = JSON.stringify(
-    { mcpServers: { brain: { command: "npx", args: ["tsx", "src/mcp/server.ts"], env: { BRAIN_URL: root, ...(apiKeySet ? { BRAIN_API_KEY: "…" } : {}) } } } },
-    null,
-    2,
-  );
+  // Agents (Muse, Claude, ChatGPT) reach the remote MCP with the account's own key.
+  const mcpUrl = `${root}/api/mcp`;
+  const agentKey = user ? await myAgentToken() : "";
+  const mcpConfig = JSON.stringify({ mcpServers: { brain: { command: "npx", args: ["tsx", "src/mcp/server.ts"], env: { BRAIN_URL: root, BRAIN_API_KEY: agentKey } } } }, null, 2);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -190,14 +189,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
       </Group>
 
-      <Group icon="plug-adapter" title={s.mcp}>
-        <CopyBlock value={mcpConfig} />
-        {!apiKeySet && (
-          <p className="mt-3 flex gap-2 text-[13px] text-ink">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-            {s.noKey}
-          </p>
-        )}
+      <Group icon="plug-adapter" title={s.agents}>
+        <p className="text-ink">{s.agentsUrl}</p>
+        <CopyField value={mcpUrl} />
+        <p className="mt-4 text-ink">{s.agentsKey}</p>
+        <CopyField value={agentKey} />
+        <p className="mt-2 text-[13px]">{s.agentsKeyHint}</p>
+        <p className="mt-4 text-ink">{s.agentsMuse}</p>
+        <CopyBlock value={s.agentsMusePrompt(mcpUrl, agentKey)} wrap />
+        <details className="mt-4">
+          <summary className="cursor-pointer text-[13px] text-ink-2">{s.agentsLocal}</summary>
+          <CopyBlock value={mcpConfig} />
+        </details>
       </Group>
 
       <Group icon="gear" title={s.maintenance}>
