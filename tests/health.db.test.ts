@@ -155,6 +155,11 @@ describe.skipIf(!url)("weekly video check (database)", () => {
 
     const f = await get(flaky.id);
     expect((await h(flaky.id))?.outcome).toBe("failed");
+    // The note says why the run could not watch it (the download failed), though the row was rolled back.
+    expect((await h(flaky.id))?.note).toMatch(/could not be watched again \(.+\)/);
+    expect((await h(flaky.id))?.spent).toBe(true);
+    expect((await h(yt.id))?.spent).toBeUndefined();
+    expect(await mod.spentThisWeek()).toBeGreaterThanOrEqual(2);
     expect(f.status).toBe("understood");
     expect(f.ai.summary).toBe(old.summary);
     expect(f.mediaKey).toBeNull();

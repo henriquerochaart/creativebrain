@@ -55,7 +55,8 @@ export type HealthOutcome =
   /** Not checked this week: the weekly cap on reinterpretations was reached. */
   | "deferred";
 
-export type HealthRecord = { checkedAt: string; outcome: HealthOutcome; note: string | null };
+/** `spent`: the check ran the pipeline, i.e. cost model calls; the weekly cap counts these. */
+export type HealthRecord = { checkedAt: string; outcome: HealthOutcome; note: string | null; spent?: boolean };
 
 /** Social platforms whose failed references count as videos even before their type is known. */
 const VIDEO_PLATFORMS = ["instagram", "tiktok", "youtube"];
@@ -195,8 +196,10 @@ async function reinterpret(ref: Reference, state: VideoState, lost: { media: boo
     })
     .where(eq(references.id, ref.id));
   await rebuildRelations(ref.id).catch(() => null);
-  const why = after.status === "understood" ? "The video could not be watched again" : (after.error ?? "Not understood");
-  return { outcome: "failed", note: `${why.slice(0, 250)}; the earlier understanding was kept`, reinterpreted: true };
+  // The run's own warnings say why (a refused download, a size limit); the rollback drops them from the row.
+  const warnings = ((after.metadata as { warnings?: string[] }).warnings ?? []).filter((w) => !/^Storage unavailable/.test(w)).slice(0, 3);
+  const why = after.status === "understood" ? `The video could not be watched again${warnings.length ? ` (${warnings.join(" · ")})` : ""}` : (after.error ?? "Not understood");
+  return { outcome: "failed", note: `${why.slice(0, 450)}; the earlier understanding was kept`, reinterpreted: true };
 }
 
 /** A media key whose object storage confirmed gone only promises a player that will not play. */
@@ -268,8 +271,8 @@ export function storedPictureKey(url: string | null): string | null {
   return i >= 0 ? url.slice(i + prefix.length) || null : null;
 }
 
-async function record(id: string, result: { outcome: HealthOutcome; note: string | null }) {
-  const health: HealthRecord = { checkedAt: new Date().toISOString(), outcome: result.outcome, note: result.note };
+async function record(id: string, result: { outcome: HealthOutcome; note: string | null; reinterpreted: boolean }) {
+  const health: HealthRecord = { checkedAt: new Date().toISOString(), outcome: result.outcome, note: result.note, ...(result.reinterpreted ? { spent: true } : {}) };
   await db.execute(sql`UPDATE "references" SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('health', ${JSON.stringify(health)}::jsonb) WHERE id = ${id}`);
 }
 
@@ -307,32 +310,53 @@ export type SweepOptions = {
 export type SweepResult = { checked: number; reinterpreted: number; outcomes: Partial<Record<HealthOutcome, number>>; more: boolean };
 
 /** One pass: checks due videos until the time budget runs out. `more` says whether some are left. */
+/** Videos checked at once in a pass: each can be a download, ffmpeg and a model call. */
+const CONCURRENCY = 3;
+
 export async function sweepVideos(opts: SweepOptions): Promise<SweepResult> {
   const start = Date.now();
   const result: SweepResult = { checked: 0, reinterpreted: 0, outcomes: {}, more: false };
   const skip: string[] = [];
   for (;;) {
-    const batch = await due(5, skip);
+    const elapsed = Date.now() - start;
+    if (elapsed > opts.budgetMs) return { ...result, more: true };
+    // Never more checks at once than model calls left, so the batch cannot overshoot the cap.
+    const left = opts.reinterpretLeft - result.reinterpreted;
+    const batch = await due(left > 0 ? Math.min(CONCURRENCY, left) : CONCURRENCY, skip);
     if (!batch.length) return result;
-    for (const ref of batch) {
-      const elapsed = Date.now() - start;
-      if (elapsed > opts.budgetMs) return { ...result, more: true };
-      const mayReinterpret = result.reinterpreted >= opts.reinterpretLeft ? "cap" : elapsed > opts.reinterpretWithinMs ? "time" : "yes";
-      let checked: CheckResult;
-      try {
-        checked = await checkVideo(ref, { mayReinterpret });
-      } catch (err) {
-        checked = { outcome: "failed", note: (err instanceof Error ? err.message : String(err)).slice(0, 300), reinterpreted: false };
-      }
+    const mayReinterpret = left <= 0 ? "cap" : elapsed > opts.reinterpretWithinMs ? "time" : "yes";
+    const checks = await Promise.all(
+      batch.map(async (ref): Promise<CheckResult> => {
+        try {
+          return await checkVideo(ref, { mayReinterpret });
+        } catch (err) {
+          return { outcome: "failed", note: (err instanceof Error ? err.message : String(err)).slice(0, 300), reinterpreted: false };
+        }
+      }),
+    );
+    let later = false;
+    for (const [i, checked] of checks.entries()) {
       // A full run must wait for a fresh pass with time to finish it.
-      if (checked.outcome === "later") return { ...result, more: true };
-      await record(ref.id, checked);
-      skip.push(ref.id);
+      if (checked.outcome === "later") {
+        later = true;
+        continue;
+      }
+      await record(batch[i].id, checked);
+      skip.push(batch[i].id);
       result.checked++;
       if (checked.reinterpreted) result.reinterpreted++;
       result.outcomes[checked.outcome] = (result.outcomes[checked.outcome] ?? 0) + 1;
     }
+    if (later) return { ...result, more: true };
   }
+}
+
+/** Model calls the checks spent in the last seven days, across every library. */
+export async function spentThisWeek(): Promise<number> {
+  const rows = await db.execute<{ count: number }>(sql`
+    SELECT count(*)::int AS count FROM "references"
+    WHERE metadata->'health'->>'spent' = 'true' AND (metadata->'health'->>'checkedAt')::timestamptz > now() - interval '7 days'`);
+  return rows.rows[0]?.count ?? 0;
 }
 
 export type HealthReport = {

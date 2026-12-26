@@ -1,5 +1,5 @@
 import { NextRequest, after } from "next/server";
-import { healthReport, sweepVideos } from "@/server/health";
+import { healthReport, spentThisWeek, sweepVideos } from "@/server/health";
 import { authorizedUser } from "@/server/auth";
 import { ownerId } from "@/server/tenant";
 import { withBase } from "@/lib/base-path";
@@ -8,34 +8,36 @@ export const runtime = "nodejs";
 // A pass checks for ~200 s and starts a full pipeline run only in its first 90 s, so it ends inside this.
 export const maxDuration = 300;
 
-/** Model calls the routine may spend in one week, across every library. */
+/** Model calls the routine may spend in any seven days, across every library. */
 const WEEKLY_REINTERPRET = Number(process.env.BRAIN_WEEKLY_REINTERPRET) || 60;
 const MAX_PASSES = 100;
 
 /**
- * GET /api/cron/videos — the weekly check of videos that went offline (server/health.ts).
+ * GET /api/cron/videos — the check of videos that went offline (server/health.ts). Each video is
+ * checked once a week; the run itself is daily.
  *
- * Vercel Cron calls it every Monday (vercel.json) with `Authorization: Bearer $CRON_SECRET`; the
+ * Vercel Cron calls it every morning (vercel.json) with `Authorization: Bearer $CRON_SECRET`; the
  * owner may call it too. It answers 202 at once and works in the background; when time runs out
- * with videos left, it calls itself for another pass, so a long list is worked through in a chain
- * of functions, one video pipeline at a time. `?report=1` answers what the last week found.
+ * with videos left, it calls itself for another pass. Vercel stops a function that calls itself
+ * too many times in a row (508), so whatever a day's chain leaves is the next day's start: only
+ * videos not checked in six days are due. `?report=1` answers what the last week found.
  */
 export async function GET(req: NextRequest): Promise<Response> {
   if (!(await allowed(req))) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (req.nextUrl.searchParams.get("report") === "1") return Response.json(await healthReport());
 
   const pass = whole(req.nextUrl.searchParams.get("pass"), 0);
-  const left = whole(req.nextUrl.searchParams.get("left"), WEEKLY_REINTERPRET);
   const credentials = pick(req.headers, ["authorization", "cookie"]);
   after(async () => {
+    // Counted from the records each pass, so daily runs share one weekly allowance.
+    const left = Math.max(0, WEEKLY_REINTERPRET - (await spentThisWeek()));
     const result = await sweepVideos({ budgetMs: 200_000, reinterpretWithinMs: 90_000, reinterpretLeft: left });
-    console.log(`[health] pass ${pass}: ${JSON.stringify(result)}`);
+    console.log(`[health] pass ${pass}: ${JSON.stringify({ ...result, left: left - result.reinterpreted })}`);
     if (!result.more || result.checked === 0 || pass + 1 >= MAX_PASSES) return;
     const next = new URL(withBase("/api/cron/videos"), req.nextUrl.origin);
     next.searchParams.set("pass", String(pass + 1));
-    next.searchParams.set("left", String(Math.max(0, left - result.reinterpreted)));
     const res = await fetch(next, { headers: credentials }).catch((err: unknown) => err);
-    if (!(res instanceof Response) || res.status !== 202) console.error(`[health] pass ${pass + 1} did not start:`, res instanceof Response ? res.status : res);
+    if (!(res instanceof Response) || res.status !== 202) console.warn(`[health] pass ${pass + 1} did not start (${res instanceof Response ? res.status : String(res)}); tomorrow's run picks up the rest`);
   });
   return Response.json({ started: true, pass }, { status: 202 });
 }

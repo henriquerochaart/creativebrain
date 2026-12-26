@@ -50,6 +50,13 @@
       "when": 1798327780187,
       "tag": "0006_health_recheck",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798329212057,
+      "tag": "0007_health_retry_failed",
+      "breakpoints": true
     }
   ]
 }
