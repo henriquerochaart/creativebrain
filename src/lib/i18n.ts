@@ -187,6 +187,7 @@ const pt = {
     related: "Relacionadas",
     sharedBanner: "Salvo. Entendendo…",
     dupBanner: "Já estava salvo.",
+    sourceGone: "O Brain não consegue mais abrir o original.",
     notFound: "Não está no cérebro.",
     ask: {
       placeholder: "Pergunte sobre esta referência…",
@@ -594,6 +595,7 @@ const en: Dict = {
     related: "Related",
     sharedBanner: "Saved. Understanding…",
     dupBanner: "Already saved.",
+    sourceGone: "The Brain can no longer open the original.",
     notFound: "Not in the Brain.",
     ask: {
       placeholder: "Ask about this reference…",

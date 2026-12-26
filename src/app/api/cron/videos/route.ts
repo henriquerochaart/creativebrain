@@ -1,0 +1,69 @@
+import { NextRequest, after } from "next/server";
+import { healthReport, sweepVideos } from "@/server/health";
+import { authorizedUser } from "@/server/auth";
+import { ownerId } from "@/server/tenant";
+import { withBase } from "@/lib/base-path";
+
+export const runtime = "nodejs";
+// A pass checks for ~200 s and starts a full pipeline run only in its first 90 s, so it ends inside this.
+export const maxDuration = 300;
+
+/** Model calls the routine may spend in one week, across every library. */
+const WEEKLY_REINTERPRET = Number(process.env.BRAIN_WEEKLY_REINTERPRET) || 60;
+const MAX_PASSES = 100;
+
+/**
+ * GET /api/cron/videos — the weekly check of videos that went offline (server/health.ts).
+ *
+ * Vercel Cron calls it every Monday (vercel.json) with `Authorization: Bearer $CRON_SECRET`; the
+ * owner may call it too. It answers 202 at once and works in the background; when time runs out
+ * with videos left, it calls itself for another pass, so a long list is worked through in a chain
+ * of functions, one video pipeline at a time. `?report=1` answers what the last week found.
+ */
+export async function GET(req: NextRequest): Promise<Response> {
+  if (!(await allowed(req))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (req.nextUrl.searchParams.get("report") === "1") return Response.json(await healthReport());
+
+  const pass = whole(req.nextUrl.searchParams.get("pass"), 0);
+  const left = whole(req.nextUrl.searchParams.get("left"), WEEKLY_REINTERPRET);
+  const credentials = pick(req.headers, ["authorization", "cookie"]);
+  after(async () => {
+    const result = await sweepVideos({ budgetMs: 200_000, reinterpretWithinMs: 90_000, reinterpretLeft: left });
+    console.log(`[health] pass ${pass}: ${JSON.stringify(result)}`);
+    if (!result.more || result.checked === 0 || pass + 1 >= MAX_PASSES) return;
+    const next = new URL(withBase("/api/cron/videos"), req.nextUrl.origin);
+    next.searchParams.set("pass", String(pass + 1));
+    next.searchParams.set("left", String(Math.max(0, left - result.reinterpreted)));
+    const res = await fetch(next, { headers: credentials }).catch((err: unknown) => err);
+    if (!(res instanceof Response) || res.status !== 202) console.error(`[health] pass ${pass + 1} did not start:`, res instanceof Response ? res.status : res);
+  });
+  return Response.json({ started: true, pass }, { status: 202 });
+}
+
+async function allowed(req: NextRequest): Promise<boolean> {
+  const secret = process.env.CRON_SECRET;
+  if (secret && same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return true;
+  const uid = await authorizedUser(req);
+  return uid !== null && uid === (await ownerId());
+}
+
+function whole(value: string | null, fallback: number): number {
+  const n = Number(value);
+  return value !== null && Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
+function pick(headers: Headers, names: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of names) {
+    const v = headers.get(name);
+    if (v) out[name] = v;
+  }
+  return out;
+}
+
+function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}

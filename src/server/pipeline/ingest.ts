@@ -255,7 +255,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
       mediaKey,
       mediaMime,
       mediaBytes: media?.data.length ?? ref.mediaBytes,
-      metadata: { ...metadata, warnings },
+      // A finished run supersedes the weekly health check's last word (server/health.ts).
+      metadata: { ...withoutHealth(metadata), warnings },
       content,
       ai,
       subjects: ai.subjects ?? [],
@@ -287,6 +288,11 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
 
   const [saved] = await db.select().from(references).where(eq(references.id, ref.id));
   return saved;
+}
+
+function withoutHealth(metadata: ReferenceMetadata): ReferenceMetadata {
+  const { health: _health, ...rest } = metadata;
+  return rest;
 }
 
 function normalizeImageMime(mime: string): string {

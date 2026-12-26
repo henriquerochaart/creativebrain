@@ -95,6 +95,7 @@ export default async function ReferencePage({ params, searchParams }: { params: 
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {(ref.metadata as { health?: { outcome?: string } }).health?.outcome === "unreachable" && <p className="mt-2 text-[15px] text-ink-2">{d.reference.sourceGone}</p>}
         {(ref.status === "queued" || ref.status === "processing") && (
           <UnderstandingProgress step={ref.processingStep} className="mt-4 max-w-md rounded-[16px] bg-paper-2 p-4" />
         )}
