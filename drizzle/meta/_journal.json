@@ -43,6 +43,13 @@
       "when": 1794339692187,
       "tag": "0005_limits_sessions_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798327780187,
+      "tag": "0006_health_recheck",
+      "breakpoints": true
     }
   ]
 }

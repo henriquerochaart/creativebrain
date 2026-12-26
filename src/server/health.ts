@@ -15,7 +15,10 @@
  * A reference that already holds an understanding is never made worse: a new run that could not
  * watch the video is rolled back to the understanding it had, since one rebuilt from a caption is
  * not a reinterpretation, it is a guess (CLAUDE.md: never save a reference without understanding
- * it). Each check is recorded in `metadata.health`, which is also what keeps a reference from
+ * it). References of any kind that failed because storage refused a write are simply run again.
+ *
+ * Storage that does not answer (a suspended Blob store) is never read as a lost file: nothing is
+ * cleared on its word, and the pipeline itself goes on without storage (ingest.ts `keep`). Each check is recorded in `metadata.health`, which is also what keeps a reference from
  * being checked twice in one week.
  */
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
@@ -58,6 +61,8 @@ export type HealthRecord = { checkedAt: string; outcome: HealthOutcome; note: st
 const VIDEO_PLATFORMS = ["instagram", "tiktok", "youtube"];
 /** Platforms that never hand a file to a serverless host (yt-dlp only), so asking weekly is moot. */
 const NO_FILE_PLATFORMS = new Set(["youtube"]);
+/** Errors that were storage's, not the material's. */
+const STORAGE_FAILURE = /store has been suspended|storage unavailable/i;
 /** A reference checked less than this long ago waits for the next week. */
 export const RECHECK_DAYS = 6;
 
@@ -70,21 +75,26 @@ export type CheckResult = { outcome: HealthOutcome; note: string | null; reinter
 
 /** Checks one video and repairs what can be repaired. Works on the row's own account. */
 export async function checkVideo(ref: Reference, budget: CheckBudget): Promise<CheckResult> {
-  const storage = getStorage();
-  const exists = async (key: string) => (storage.locate ? (await storage.locate(key)) !== null : (await storage.get(key)) !== null);
   const pictureKey = storedPictureKey(ref.thumbnailUrl);
+  // "missing" only when storage says so. A store that does not answer (suspended, down) is not
+  // evidence of a lost file, and nothing is cleared on its word.
+  const media = ref.mediaKey ? await stored(ref.mediaKey) : "missing";
+  const picture = pictureKey ? await stored(pictureKey) : "missing";
   const state: VideoState = {
     status: stuck(ref) ? "failed" : ref.status,
     hasUnderstanding: hasUnderstanding(ref),
     hasSource: Boolean(ref.originalUrl),
     noFilePlatform: NO_FILE_PLATFORMS.has(ref.sourcePlatform),
     hadMedia: Boolean(ref.mediaKey),
-    mediaOk: ref.mediaKey ? await exists(ref.mediaKey) : false,
-    pictureOk: pictureKey ? await exists(pictureKey) : false,
+    mediaOk: media !== "missing",
+    pictureOk: picture !== "missing",
   };
+  const lost = { media: ref.mediaKey !== null && media === "missing", picture: pictureKey !== null && picture === "missing" };
 
   let resolved: ConnectorResult | null = null;
-  let action = planCheck(state);
+  // Failed because storage refused a write (the Blob store suspended): the material was never the
+  // problem, so run it again as it is, whatever kind of reference it is.
+  let action = state.status !== "understood" && STORAGE_FAILURE.test(ref.error ?? "") ? ({ do: "reinterpret", safe: state.hasUnderstanding } as const) : planCheck(state);
   if (action.do === "resolve") {
     resolved = await resolveUrl(ref.originalUrl!).catch(() => null);
     // A post that is there shows its picture or its file. A caption alone is not proof: a login
@@ -96,27 +106,27 @@ export async function checkVideo(ref: Reference, budget: CheckBudget): Promise<C
 
   switch (action.do) {
     case "healthy":
-      return done("healthy");
+      return media === "unknown" || picture === "unknown" ? done("kept", "Storage did not answer; checked again next week") : done("healthy");
     case "kept":
-      await forgetDeadMedia(ref, state);
+      await forgetDeadMedia(ref, lost.media);
       return done("kept", sourceNote);
     case "restore":
-      await forgetDeadMedia(ref, state);
+      await forgetDeadMedia(ref, lost.media);
       await markUnderstood(ref.id);
       return done("kept", "The platform no longer hands over the video; the earlier understanding was kept");
     case "gone":
-      await forgetDeadMedia(ref, state);
+      await forgetDeadMedia(ref, lost.media);
       if (state.hasUnderstanding && state.status !== "understood") await markUnderstood(ref.id);
       return done("unreachable", ref.originalUrl ? sourceNote ?? "The platform no longer shows this post" : "The uploaded file is no longer in storage");
     case "picture": {
-      await forgetDeadMedia(ref, state);
+      await forgetDeadMedia(ref, lost.media);
       const ok = await putPictureBack(ref, resolved, state.mediaOk);
       return ok ? done("picture") : done(state.hasSource ? "unreachable" : "kept", "No picture could be recovered");
     }
     case "reinterpret": {
       if (budget.mayReinterpret === "time") return { outcome: "later" };
       if (budget.mayReinterpret === "cap") return done("deferred", "Weekly limit on reinterpretations reached");
-      return reinterpret(ref, state, action.safe);
+      return reinterpret(ref, state, lost, action.safe);
     }
     case "resolve":
       throw new Error("planCheck asked to resolve twice");
@@ -150,30 +160,34 @@ const KEEP = [
   "processedAt",
 ] as const satisfies readonly (keyof Reference)[];
 
-async function reinterpret(ref: Reference, state: VideoState, safe: boolean): Promise<CheckResult> {
-  // Pointers to objects storage lost would stop the pipeline from fetching them again.
+async function reinterpret(ref: Reference, state: VideoState, lost: { media: boolean; picture: boolean }, safe: boolean): Promise<CheckResult> {
+  // Pointers to objects storage confirmed lost would stop the pipeline from fetching them again.
+  // Anything else stays: an outside picture address is replaced only by a newer one.
   const clear: Partial<Reference> = {};
-  if (state.hadMedia && !state.mediaOk) Object.assign(clear, { mediaKey: null, mediaMime: null, mediaBytes: null });
-  if (!state.pictureOk) clear.thumbnailUrl = null;
+  if (lost.media) Object.assign(clear, { mediaKey: null, mediaMime: null, mediaBytes: null });
+  if (lost.picture) clear.thumbnailUrl = null;
   if (Object.keys(clear).length) await db.update(references).set(clear).where(eq(references.id, ref.id));
 
   const after = await processReference(ref.id);
-  const watched = after.status === "understood" && Boolean(after.mediaMime?.startsWith("video/") || after.mediaMime?.startsWith("audio/"));
+  // Watched: the model saw frames or heard the audio, whether or not storage kept the file.
+  const seen = (after.metadata as { frames?: number }).frames ?? 0;
+  const watched = after.status === "understood" && (seen > 0 || Boolean(after.content.transcript));
   if (after.status === "understood" && (watched || !safe)) return { outcome: "reinterpreted", note: null, reinterpreted: true };
   if (!safe) return { outcome: "failed", note: (after.error ?? "Not understood").slice(0, 300), reinterpreted: true };
 
-  // Roll back to the understanding it had. A picture the run stored is kept if the old one was lost;
-  // a file it stored is not, so next week tries the whole video again rather than calling it healthy.
+  // Roll back to the understanding it had. A picture the run got is kept (it is the post's current
+  // one); a file it stored is not, so next week tries the whole video again rather than calling it
+  // healthy.
   const restore: Partial<Reference> = {};
   for (const k of KEEP) (restore as Record<string, unknown>)[k] = ref[k];
   await db
     .update(references)
     .set({
       ...restore,
-      thumbnailUrl: state.pictureOk ? ref.thumbnailUrl : (after.thumbnailUrl ?? null),
-      mediaKey: state.mediaOk ? ref.mediaKey : null,
-      mediaMime: state.mediaOk ? ref.mediaMime : null,
-      mediaBytes: state.mediaOk ? ref.mediaBytes : null,
+      thumbnailUrl: after.thumbnailUrl ?? (lost.picture ? null : ref.thumbnailUrl),
+      mediaKey: lost.media ? null : ref.mediaKey,
+      mediaMime: lost.media ? null : ref.mediaMime,
+      mediaBytes: lost.media ? null : ref.mediaBytes,
       status: "understood",
       error: null,
       processingStep: null,
@@ -185,9 +199,21 @@ async function reinterpret(ref: Reference, state: VideoState, safe: boolean): Pr
   return { outcome: "failed", note: `${why.slice(0, 250)}; the earlier understanding was kept`, reinterpreted: true };
 }
 
-/** A media key whose object is gone only promises a player that will not play. */
-async function forgetDeadMedia(ref: Reference, state: VideoState) {
-  if (state.hadMedia && !state.mediaOk) await db.update(references).set({ mediaKey: null, mediaMime: null, mediaBytes: null }).where(eq(references.id, ref.id));
+/** A media key whose object storage confirmed gone only promises a player that will not play. */
+async function forgetDeadMedia(ref: Reference, lost: boolean) {
+  if (lost) await db.update(references).set({ mediaKey: null, mediaMime: null, mediaBytes: null }).where(eq(references.id, ref.id));
+}
+
+/** Whether storage holds a key: "missing" only on its word; "unknown" when it does not answer. */
+async function stored(key: string): Promise<"yes" | "missing" | "unknown"> {
+  const storage = getStorage();
+  try {
+    const found = storage.locate ? (await storage.locate(key)) !== null : (await storage.get(key)) !== null;
+    return found ? "yes" : "missing";
+  } catch (err) {
+    console.warn(`[health] storage did not answer for ${key}:`, err instanceof Error ? err.message : err);
+    return "unknown";
+  }
 }
 
 async function markUnderstood(id: string) {
@@ -213,9 +239,16 @@ async function putPictureBack(ref: Reference, resolved: ConnectorResult | null, 
     }
   }
   if (!image) return false;
-  const stored = await storage.put(`references/${ref.id}/thumbnail.${extensionFor(image.mime)}`, image.data, image.mime);
   const metadata = resolved?.thumbnailUrl ? { ...ref.metadata, sourceThumbnailUrl: resolved.thumbnailUrl } : ref.metadata;
-  await db.update(references).set({ thumbnailUrl: stored.url, metadata, updatedAt: new Date() }).where(eq(references.id, ref.id));
+  let url: string;
+  try {
+    url = (await storage.put(`references/${ref.id}/thumbnail.${extensionFor(image.mime)}`, image.data, image.mime)).url;
+  } catch (err) {
+    // Storage down: the platform's current address (good for weeks); next week stores it for good.
+    if (!resolved?.thumbnailUrl) throw err;
+    url = resolved.thumbnailUrl;
+  }
+  await db.update(references).set({ thumbnailUrl: url, metadata, updatedAt: new Date() }).where(eq(references.id, ref.id));
   return true;
 }
 
@@ -244,7 +277,11 @@ async function record(id: string, result: { outcome: HealthOutcome; note: string
 async function due(limit: number, skip: string[]): Promise<Reference[]> {
   const owner = await ownerId();
   const conds = [
-    or(eq(references.mediaType, "video"), and(ne(references.status, "understood"), inArray(references.sourcePlatform, VIDEO_PLATFORMS))),
+    or(
+      eq(references.mediaType, "video"),
+      and(ne(references.status, "understood"), inArray(references.sourcePlatform, VIDEO_PLATFORMS)),
+      and(eq(references.status, "failed"), sql`${references.error} ~* 'store has been suspended|storage unavailable'`),
+    ),
     // Not being understood right now (a run left hanging past the stuck mark counts as failed).
     or(inArray(references.status, ["understood", "failed"]), sql`${references.updatedAt} < now() - make_interval(secs => ${STUCK_AFTER_MS / 1000})`),
     sql`coalesce((${references.metadata}->'health'->>'checkedAt')::timestamptz, 'epoch'::timestamptz) < now() - make_interval(days => ${RECHECK_DAYS})`,
@@ -316,7 +353,8 @@ export async function healthReport(): Promise<HealthReport> {
     GROUP BY 1`);
   const pending = await db.execute<{ count: number }>(sql`
     SELECT count(*)::int AS count FROM "references"
-    WHERE (media_type = 'video' OR (status <> 'understood' AND source_platform IN ('instagram','tiktok','youtube')))
+    WHERE (media_type = 'video' OR (status <> 'understood' AND source_platform IN ('instagram','tiktok','youtube'))
+           OR (status = 'failed' AND error ~* 'store has been suspended|storage unavailable'))
       AND coalesce((metadata->'health'->>'checkedAt')::timestamptz, 'epoch'::timestamptz) < now() - make_interval(days => ${RECHECK_DAYS})`);
   const mine = owner
     ? await db.execute<{ id: string; title: string | null; url: string | null; outcome: HealthOutcome; note: string | null; checked_at: string }>(sql`

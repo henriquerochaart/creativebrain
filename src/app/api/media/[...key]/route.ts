@@ -31,14 +31,18 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ key: strin
   }
 
   const storage = getStorage();
-  // A driver with its own CDN (Vercel Blob): send the browser there. The browser keeps the redirect
-  // for a day, so a page full of thumbnails does not cost a lookup per image per view.
-  if (storage.locate) {
-    const direct = await storage.locate(path);
-    if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "private, max-age=86400" } });
+  let obj: Awaited<ReturnType<typeof storage.get>> = null;
+  try {
+    // A driver with its own CDN (Vercel Blob): send the browser there. The browser keeps the
+    // redirect for a day, so a page full of thumbnails does not cost a lookup per image per view.
+    if (storage.locate) {
+      const direct = await storage.locate(path);
+      if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "private, max-age=86400" } });
+    } else obj = await storage.get(path);
+  } catch (err) {
+    // Storage refusing (a suspended store, an outage): the platform's picture below, not a 500.
+    console.warn(`[media] storage did not answer for ${path}:`, err instanceof Error ? err.message : err);
   }
-
-  const obj = storage.locate ? null : await storage.get(path);
   if (obj) {
     return new Response(new Uint8Array(obj.data), {
       headers: {
@@ -57,8 +61,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ key: strin
   // switched after ingestion. Send the reader to the platform's own thumbnail rather than a hole in
   // the grid. Those URLs expire, which is why we persist a copy in the first place — this is the
   // degraded path, not the intended one.
+  // Not cached: once storage answers again the stored copy takes over.
   const origin = await sourceThumbnail(path);
-  if (origin) return Response.redirect(origin, 302);
+  if (origin) return new Response(null, { status: 302, headers: { location: origin, "cache-control": "no-store" } });
 
   return new Response("Not found", { status: 404 });
 }

@@ -183,6 +183,47 @@ describe.skipIf(!url)("weekly video check (database)", () => {
     expect(report.owner.map((o) => o.outcome).sort()).toEqual(["failed", "reinterpreted", "reinterpreted", "unreachable", "unreachable"]);
   }, 120_000);
 
+  it("survives a suspended store: watches the video in memory, keeps the platform's picture, clears nothing it cannot confirm", async () => {
+    const suspended = () => Promise.reject(new Error("Vercel Blob: This store has been suspended."));
+    const real = { put: storage.put, get: storage.get, locate: storage.locate };
+    // A reference whose picture and file were in the store before it was suspended…
+    const before = await insert({ originalUrl: "https://www.instagram.com/reel/STORED/", ai: old, embeddingContent: vec, mediaKey: "references/s/media.mp4", mediaMime: "video/mp4", thumbnailUrl: "/api/media/references/s/thumbnail.jpg" });
+    // …and one understood from its caption, its picture at the platform's (old) address.
+    const caption = await insert({ originalUrl: "https://www.instagram.com/reel/CAPTION/", ai: old, embeddingContent: vec, thumbnailUrl: "https://cdn.test/old.jpg" });
+    platform["https://www.instagram.com/reel/CAPTION/"] = { mediaUrl: "https://cdn.test/caption.mp4", thumbnailUrl: "https://cdn.test/new.jpg" };
+    files["https://cdn.test/caption.mp4"] = { data: video, mime: "video/mp4" };
+    files["https://cdn.test/new.jpg"] = { data: png, mime: "image/png" };
+    Object.assign(storage, { put: suspended, get: suspended, locate: suspended });
+    try {
+      const result = await mod.sweepVideos({ budgetMs: 60_000, reinterpretWithinMs: 60_000, reinterpretLeft: 10 });
+      expect(result.checked).toBe(2);
+    } finally {
+      Object.assign(storage, real);
+    }
+    const b = await get(before.id);
+    expect((b.metadata as { health?: { outcome: string } }).health?.outcome).toBe("kept");
+    expect(b.mediaKey).toBe("references/s/media.mp4");
+    expect(b.thumbnailUrl).toBe("/api/media/references/s/thumbnail.jpg");
+
+    const c = await get(caption.id);
+    expect((c.metadata as { health?: { outcome: string } }).health?.outcome).toBe("reinterpreted");
+    expect(c.status).toBe("understood");
+    expect(c.ai.summary).not.toBe(old.summary);
+    expect((c.metadata as { frames?: number }).frames).toBeGreaterThan(0);
+    expect(c.thumbnailUrl).toBe("https://cdn.test/new.jpg");
+    expect(c.mediaKey).toBeNull();
+  }, 120_000);
+
+  it("runs again anything that failed because storage refused it, whatever its kind", async () => {
+    const site = await insert({ originalUrl: "https://example.com/campaign", sourcePlatform: "website", mediaType: "website", status: "failed", error: "Vercel Blob: This store has been suspended." });
+    platform["https://example.com/campaign"] = { description: "A campaign page" };
+    const result = await mod.sweepVideos({ budgetMs: 60_000, reinterpretWithinMs: 60_000, reinterpretLeft: 10 });
+    expect(result.checked).toBe(1);
+    const row = await get(site.id);
+    expect(row.status).toBe("understood");
+    expect((row.metadata as { health?: { outcome: string } }).health?.outcome).toBe("reinterpreted");
+  }, 60_000);
+
   it("stops spending model calls at the weekly cap and leaves the rest for next week", async () => {
     const capped = await insert({ originalUrl: "https://www.instagram.com/reel/CAP/", status: "failed" });
     platform["https://www.instagram.com/reel/CAP/"] = { description: "caption", thumbnailUrl: "https://cdn.test/cap.png" };

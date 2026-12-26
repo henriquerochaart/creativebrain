@@ -87,8 +87,9 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
     if (resolved.thumbnailUrl && !mediaKey) {
       const thumb = await downloadFile(resolved.thumbnailUrl, MAX_IMAGE_BYTES);
       if (thumb && thumb.mime.startsWith("image/")) {
-        const stored = await storage.put(`references/${ref.id}/thumbnail.${extensionFor(thumb.mime)}`, thumb.data, thumb.mime);
-        thumbnailUrl = stored.url;
+        const stored = await keep(`references/${ref.id}/thumbnail.${extensionFor(thumb.mime)}`, thumb, warnings);
+        // Storage down: the platform's own address, which lasts weeks, rather than no picture at all.
+        thumbnailUrl = stored?.url ?? resolved.thumbnailUrl;
         // Keep the origin: if storage loses the object, /api/media falls back to it rather than a hole.
         metadata.sourceThumbnailUrl = resolved.thumbnailUrl;
         if (mediaType === "image" && !resolved.mediaUrl) media = thumb;
@@ -109,9 +110,12 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
       if (!media) warnings.push("Media not retrieved (MEDIA_FETCHER disabled or failed); analysed from metadata + thumbnail");
     }
     if (media) {
-      const stored = await storage.put(`references/${ref.id}/media.${extensionFor(media.mime)}`, media.data, media.mime);
-      mediaKey = stored.key;
-      mediaMime = media.mime;
+      // Understanding needs only the bytes in hand; the stored copy is for the page and later runs.
+      const stored = await keep(`references/${ref.id}/media.${extensionFor(media.mime)}`, media, warnings);
+      if (stored) {
+        mediaKey = stored.key;
+        mediaMime = media.mime;
+      }
       if (media.mime.startsWith("video/")) mediaType = "video";
       else if (media.mime.startsWith("image/")) mediaType = "image";
       else if (media.mime === "application/pdf") mediaType = "pdf";
@@ -144,8 +148,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
           frameCount = frames.length;
           for (const f of frames) images.push({ mime: "image/jpeg", data: f });
           if (!thumbnailUrl && frames[0]) {
-            const stored = await storage.put(`references/${ref.id}/thumbnail.jpg`, frames[0], "image/jpeg");
-            thumbnailUrl = stored.url;
+            const stored = await keep(`references/${ref.id}/thumbnail.jpg`, { data: frames[0], mime: "image/jpeg" }, warnings);
+            if (stored) thumbnailUrl = stored.url;
           }
         }
         if (probe.hasAudio) {
@@ -181,8 +185,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
       // the rendered cover is also what the vision model gets to look at.
       const cover = await renderPdfFirstPage(media.data);
       if (cover) {
-        const stored = await storage.put(`references/${ref.id}/thumbnail.png`, cover, "image/png");
-        thumbnailUrl = stored.url;
+        const stored = await keep(`references/${ref.id}/thumbnail.png`, { data: cover, mime: "image/png" }, warnings);
+        if (stored) thumbnailUrl = stored.url;
         if (!attachable) images.push({ mime: "image/png", data: cover });
       } else warnings.push("PDF cover not rendered (@napi-rs/canvas unavailable); no thumbnail");
     } catch (err) {
@@ -256,7 +260,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
       mediaMime,
       mediaBytes: media?.data.length ?? ref.mediaBytes,
       // A finished run supersedes the weekly health check's last word (server/health.ts).
-      metadata: { ...withoutHealth(metadata), warnings },
+      // `frames`: how many frames the model saw, i.e. whether the video itself was watched.
+      metadata: { ...withoutHealth(metadata), ...(frameCount ? { frames: frameCount } : {}), warnings },
       content,
       ai,
       subjects: ai.subjects ?? [],
@@ -288,6 +293,22 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
 
   const [saved] = await db.select().from(references).where(eq(references.id, ref.id));
   return saved;
+}
+
+/**
+ * Stores an object, or returns null with a warning when storage refuses (a suspended Blob store,
+ * an outage). Storage keeps copies for the page and later runs; understanding works from the bytes
+ * in hand, so a storage failure must not fail the reference.
+ */
+async function keep(key: string, obj: { data: Buffer; mime: string }, warnings: string[]): Promise<{ key: string; url: string } | null> {
+  try {
+    return await getStorage().put(key, obj.data, obj.mime);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!warnings.some((w) => w.startsWith("Storage unavailable"))) warnings.push(`Storage unavailable, nothing kept: ${message.slice(0, 200)}`);
+    console.warn(`[ingest] storage put ${key} failed:`, message);
+    return null;
+  }
 }
 
 function withoutHealth(metadata: ReferenceMetadata): ReferenceMetadata {
