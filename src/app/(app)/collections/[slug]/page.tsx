@@ -7,9 +7,9 @@ import { CollectionTitle } from "@/components/collection-actions";
 import { dict } from "@/server/lang";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { d } = await dict();
   const col = await getCollection((await params).slug);
-  return { title: col?.name ?? d.nav.collections };
+  if (!col) notFound();
+  return { title: col.name };
 }
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {

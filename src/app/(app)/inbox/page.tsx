@@ -83,7 +83,8 @@ export default async function InboxPage() {
                   <Link href={`/r/${r.id}`} className="font-medium hover:underline">
                     {r.title ?? r.originalUrl ?? d.card.untitled}
                   </Link>
-                  <p className="truncate text-[12px] text-danger" title={r.error ?? undefined}>{failureText(d, r.error)}</p>
+                  {/* The whole line, not a tooltip a finger cannot reach; the raw error sits behind Detalhes on the reference. */}
+                  <p className="line-clamp-2 text-[12px] text-danger">{failureText(d, r.error)}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <StatusDot status={r.status} lang={lang} />

@@ -85,6 +85,30 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
   const [error, setError] = useState<string | null>(null);
   const openedOn = useRef(pathname);
   const sheetRef = useRef<HTMLDivElement>(null);
+  // Pulling the sheet down by its top (grabber and title) dismisses it past a short distance, as on iOS.
+  const [pull, setPull] = useState<number | null>(null);
+  const pullFrom = useRef(0);
+  const handle = {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse" || (e.target as HTMLElement).closest("button")) return;
+      pullFrom.current = e.clientY;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks: the drag still follows its own events.
+      }
+      setPull(0);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (pull === null) return;
+      setPull(Math.max(0, e.clientY - pullFrom.current));
+    },
+    onPointerUp: () => {
+      if (pull !== null && pull > 90) onClose();
+      setPull(null);
+    },
+    onPointerCancel: () => setPull(null),
+  };
 
   // Escape closes, the page behind stops scrolling, and on a wide screen the field takes focus.
   // Not on a phone: the keyboard would rise over the tiles before anyone chose one.
@@ -150,8 +174,13 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:p-6" role="dialog" aria-modal="true" aria-labelledby="add-title">
       <div className="fade-in absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div ref={sheetRef} tabIndex={-1} className="sheet-up relative max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-paper px-5 outline-none ring-1 ring-line/60 dark:ring-line pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl lg:max-w-xl lg:rounded-[28px] lg:px-7 lg:pb-7 lg:pt-6">
-        {/* The grabber: says "this is a sheet" on a phone. */}
+      <div
+        ref={sheetRef}
+        tabIndex={-1}
+        style={pull ? { transform: `translateY(${pull}px)`, transition: "none" } : undefined}
+        className="sheet-up relative transition-transform duration-200 max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-paper px-5 outline-none ring-1 ring-line/60 dark:ring-line pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl lg:max-w-xl lg:rounded-[28px] lg:px-7 lg:pb-7 lg:pt-6">
+        <div {...handle} className="touch-none pt-2.5 lg:touch-auto lg:pt-0">
+        {/* The grabber: says "this is a sheet" on a phone, and pulls it down. */}
         <div className="mx-auto mb-4 h-[5px] w-9 rounded-full bg-fill-2 lg:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-4">
           <h2 id="add-title" className="title-2">
@@ -162,6 +191,7 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
               <X className="h-4 w-4" strokeWidth={2.5} />
             </span>
           </button>
+        </div>
         </div>
 
         <div className="mt-5">

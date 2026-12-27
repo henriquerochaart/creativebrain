@@ -32,10 +32,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <>
             {/* No "0 referências" over the empty state, which already says nothing was found. */}
             {(result.total > 0 || result.degraded) && (
-              <p className="mt-3 text-sm text-ink-2">
+              // The results' heading: the cards' titles sit under it in the outline.
+              <h2 className="mt-3 text-sm font-normal text-ink-2">
                 {result.total > 0 ? d.search.references(result.total) : null}
                 {result.degraded ? `${result.total > 0 ? " · " : ""}${result.degraded}` : ""}
-              </p>
+              </h2>
             )}
             {/* One sideways row on a phone, as Início's rows: five 44 pt pills would wrap into two. */}
             <div data-no-pull className="scroll-row -mx-4 mt-3 gap-1 scroll-px-4 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">

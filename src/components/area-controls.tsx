@@ -29,7 +29,7 @@ export function DoneButton({ id, done, area }: { id: string; done: boolean; area
             router.refresh();
           } catch (err) {
             setOn(!next);
-            setError(errorText(err) || d.areas.saveFailed);
+            setError(errorText(err));
           }
         }}
         // Gray either way: the page's one filled button is Original. Done shows as a filled check.
@@ -69,7 +69,7 @@ export function AreaPicker({ id, areas, all }: { id: string; areas: string[]; al
       router.refresh();
     } catch (err) {
       setOn(before);
-      setError(errorText(err) || d.areas.saveFailed);
+      setError(errorText(err));
     }
   }
   return (

@@ -74,18 +74,21 @@ async function peek(key: string, windowSec: number): Promise<number> {
 }
 
 const AUTH_WINDOW = 900;
-const PER_IP = { login: 30, register: 10, forgot: 10, reset: 20 };
-const PER_EMAIL = { login: 10, register: 5, forgot: 3, reset: 10 };
+const PER_IP = { login: 30, register: 10, forgot: 10, reset: 20, confirm: 30 };
+const PER_EMAIL = { login: 10, register: 5, forgot: 3, reset: 10, confirm: 10 };
 
 /**
  * Sign-in style limits over 15 minutes, per normalised address (every attempt counts) and per IP.
  * For sign-in, the IP counts only failures (see `authFailed`): a whole office signs in from one
- * address, and its successful sign-ins must not lock it out. Returns false when over a limit.
+ * address, and its successful sign-ins must not lock it out. `confirm` is a signed-in account
+ * typing its password again (changing it, deleting the account): its own budget per address, so
+ * a morning of sign-ins does not block it, and the same failure count per IP as sign-in.
+ * Returns false when over a limit.
  */
 export async function allowAuthAttempt(action: keyof typeof PER_IP, email?: string): Promise<boolean> {
   const ip = await clientIp();
   const checks: Promise<boolean>[] = [];
-  if (action === "login") checks.push(peek(`auth:login:fail:ip:${ip}`, AUTH_WINDOW).then((n) => n < PER_IP.login));
+  if (action === "login" || action === "confirm") checks.push(peek(`auth:login:fail:ip:${ip}`, AUTH_WINDOW).then((n) => n < PER_IP.login));
   else checks.push(hit(`auth:${action}:ip:${ip}`, PER_IP[action], AUTH_WINDOW).then((r) => r.ok));
   if (email) checks.push(hit(`auth:${action}:email:${email.trim().toLowerCase()}`, PER_EMAIL[action], AUTH_WINDOW).then((r) => r.ok));
   return (await Promise.all(checks)).every(Boolean);

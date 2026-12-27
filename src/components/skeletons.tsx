@@ -41,18 +41,18 @@ export function GridSkeleton({ count = 8 }: { count?: number }) {
 
 export function HomeSkeleton() {
   const d = useT();
+  // The same order as Início: the field (wide screens), the seven area tiles, then Recentes.
   return (
     <Screen className="space-y-9">
       <h1 className="large-title mb-5">{d.app.short}</h1>
       <div className="hidden h-[120px] lg:block">
         <Bone className="h-full rounded-[22px]" />
       </div>
-      <div className="flex gap-2 overflow-hidden">
-        {["w-28", "w-32", "w-24", "w-32", "w-28"].map((w, i) => (
-          <Bone key={i} className={cn("h-11 shrink-0 rounded-full", w)} />
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-10 xl:grid-cols-7">
+        {Array.from({ length: 7 }, (_, i) => (
+          <Bone key={i} className={cn("min-h-[76px] rounded-[20px] sm:min-h-[92px] xl:col-span-1", i < 2 ? "sm:col-span-5" : "sm:col-span-2", i === 6 && "col-span-2 sm:col-span-2")} />
         ))}
       </div>
-      <Bone className="h-16 rounded-[20px]" />
       <section>
         <h2 className="title-2">{d.home.recent}</h2>
         <div className="mt-3 flex gap-3 overflow-hidden">
@@ -61,17 +61,6 @@ export function HomeSkeleton() {
               <Bone className="aspect-[3/4] w-full rounded-[20px]" />
               <Bone className="mt-2.5 h-3 w-14" />
               <Bone className="mt-1.5 h-4 w-28" />
-            </div>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h2 className="title-2">{d.home.categories}</h2>
-        <div className="mt-3 flex gap-3 overflow-hidden">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex w-[80px] shrink-0 flex-col items-center gap-2">
-              <Bone className="h-[76px] w-[76px] rounded-full" />
-              <Bone className="h-3 w-12" />
             </div>
           ))}
         </div>
@@ -162,6 +151,57 @@ export function ReferenceSkeleton() {
         <Bone className="h-4 w-11/12" />
         <Bone className="h-4 w-3/4" />
       </div>
+    </Screen>
+  );
+}
+
+/** Rows of a list: a check or icon, two lines, a small picture (an area's reminders, Entrada). */
+function ListBones({ count = 7, check = false }: { count?: number; check?: boolean }) {
+  return (
+    <div className="overflow-hidden rounded-[22px] bg-paper-2">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-line")}>
+          {check && <Bone className="h-[26px] w-[26px] shrink-0 rounded-full" />}
+          <span className="min-w-0 flex-1 space-y-1.5">
+            <Bone className="h-4 w-3/5" />
+            <Bone className="h-3 w-2/5" />
+          </span>
+          <Bone className="h-12 w-12 shrink-0 rounded-[12px] sm:h-14 sm:w-14" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * An area as it will open: its name and icon slot, then the reminder list for places and AI ideas
+ * (with the Quero ir / Já fui switch) or the masonry for the rest. loading.tsx gets no params, so
+ * the area comes from the address.
+ */
+export function AreaSkeleton({ area, todo }: { area: string | null; todo: boolean }) {
+  const d = useT();
+  const name = area ? d.areas.names[area] : null;
+  return (
+    <Screen className="space-y-6">
+      {name ? <h1 className="large-title">{name}</h1> : <Bone className="h-10 w-48" />}
+      {todo ? (
+        <>
+          <Bone className="h-10 w-full max-w-xs rounded-[10px] desk:h-8" />
+          <ListBones check />
+        </>
+      ) : (
+        <GridSkeleton count={6} />
+      )}
+    </Screen>
+  );
+}
+
+export function InboxSkeleton() {
+  const d = useT();
+  return (
+    <Screen className="space-y-6">
+      <h1 className="large-title">{d.nav.inbox}</h1>
+      <ListBones count={5} />
     </Screen>
   );
 }

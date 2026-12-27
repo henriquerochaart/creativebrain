@@ -1,10 +1,11 @@
-import { GridSkeleton } from "@/components/skeletons";
+"use client";
+
+import { usePathname } from "next/navigation";
+import { AreaSkeleton } from "@/components/skeletons";
+
+const TODO = ["places", "ai"];
 
 export default function Loading() {
-  return (
-    <div className="space-y-6">
-      <div className="skeleton h-10 w-48 rounded-[12px]" />
-      <GridSkeleton count={6} />
-    </div>
-  );
+  const area = usePathname().split("/")[2] ?? null;
+  return <AreaSkeleton area={area} todo={TODO.includes(area ?? "")} />;
 }

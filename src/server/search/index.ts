@@ -92,16 +92,21 @@ export function looseWords(q: string): string[] {
 }
 
 /**
- * The forgiving keyword list: each meaningful word matched anywhere in the reference's text,
- * accents ignored and prefixes allowed ("restaurant" finds "restaurante"), ranked by how many
- * words match. Full-text search wants every word, accents included, so a question in plain
+ * The forgiving keyword list: each meaningful word matched at the start of a word in the
+ * reference's text, accents ignored and prefixes allowed ("restaurant" finds "restaurante"),
+ * ranked by how many words match, a match in the title weighing more. Full-text search wants every word, accents included, so a question in plain
  * language or a word typed without its accent found nothing.
  */
 async function looseSearch(uid: string, q: string, f: SearchFilters, limit: number) {
   const words = looseWords(q);
   if (!words.length) return [];
   const folded = sql`translate(lower(coalesce(r.title, '') || ' ' || coalesce(r.brand, '') || ' ' || coalesce(r.search_text, '')), ${ACCENTED}, ${PLAIN})`;
-  const hits = words.map((w) => sql`(CASE WHEN ${folded} LIKE ${`%${w}%`} THEN 1 ELSE 0 END)`);
+  const title = sql`translate(lower(coalesce(r.title, '')), ${ACCENTED}, ${PLAIN})`;
+  // At the start of a word ("rio" finds Rio, not refeitório); a word in the title counts half again.
+  const hits = words.map((w) => {
+    const start = `(^|[^a-z0-9])${w}`;
+    return sql`(CASE WHEN ${folded} ~ ${start} THEN 1 ELSE 0 END + CASE WHEN ${title} ~ ${start} THEN 0.5 ELSE 0 END)`;
+  });
   const score = sql.join(hits, sql` + `);
   const rows = await db.execute<{ id: string; score: number }>(sql`
     SELECT r.id, (${score})::float AS score

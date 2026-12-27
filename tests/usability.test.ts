@@ -31,3 +31,11 @@ describe("first visit language", () => {
     expect(langFromHeader("")).toBe("pt");
   });
 });
+
+describe("failure lines", () => {
+  it("names a login wall instead of a vague failure", async () => {
+    const { failureKind } = await import("@/lib/failure");
+    expect(failureKind("Instagram returned no OpenGraph image (login wall)")).toBe("loginWall");
+    expect(failureKind("something odd")).toBe("generic");
+  });
+});

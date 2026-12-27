@@ -5,6 +5,8 @@ import { t } from "./i18n";
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   const lang = typeof document !== "undefined" && document.documentElement.lang.startsWith("en") ? "en" : "pt";
+  // A request that never reached the server is the connection, not the Brain: say so.
+  if (typeof navigator !== "undefined" && (!navigator.onLine || err instanceof TypeError)) return t(lang).auth.errors.offline;
   return t(lang).auth.errors.server;
 }
 

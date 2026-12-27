@@ -25,10 +25,17 @@ import { Thing } from "@/components/thing";
 import { failureText } from "@/lib/failure";
 import type { ReferenceLink } from "@/server/db/schema";
 
+/** "Museu do Amanhã" under a title "Museu do Amanhã — Rio": the same name, said once. */
+function sameName(name: string, title: string | null): boolean {
+  const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return Boolean(title) && fold(title!).includes(fold(name));
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { d } = await dict();
   const ref = await getReference((await params).id);
-  return { title: ref ? displayTitle(ref.title, d.card.untitled) : d.card.untitled };
+  if (!ref) notFound();
+  return { title: displayTitle(ref.title, d.card.untitled) };
 }
 
 export default async function ReferencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -133,7 +140,8 @@ export default async function ReferencePage({ params, searchParams }: { params: 
               <div className="flex items-start gap-3">
                 <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[17px] font-semibold leading-[22px]">{place.name}</p>
+                  {/* The place's name only where the title does not already say it. */}
+                  {!sameName(place.name, ref.title) && <p className="text-[17px] font-semibold leading-[22px]">{place.name}</p>}
                   {(place.address || place.city) && <p className="text-[15px] leading-5 text-ink-2">{[place.address, place.city, place.country].filter(Boolean).join(", ")}</p>}
                 </div>
               </div>

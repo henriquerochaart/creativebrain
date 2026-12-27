@@ -22,6 +22,7 @@ export function ReferenceCard({ reference, showStatus = false, kinds, lang = "pt
   const unfinished = r.status !== "understood";
   const inFlight = r.status === "queued" || r.status === "processing";
   const summary = r.ai.whyInteresting ?? r.ai.summary;
+  const place = r.areas?.includes("places") ? (r.ai.place ?? null) : null;
   return (
     // No card shell: the picture, rounded, and the words under it — the way a phone library shows
     // what you saved. The picture carries the weight; the type stays quiet.
@@ -41,7 +42,7 @@ export function ReferenceCard({ reference, showStatus = false, kinds, lang = "pt
         )}
         {/* A place visited or an AI idea tried says so wherever it shows, search results included. */}
         {r.doneAt && r.areas?.some((a) => a === "places" || a === "ai") && (
-          <span className="material absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-ink">
+          <span className="material absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-ink">
             <Check className="h-3.5 w-3.5 text-accent-ink" aria-hidden />
             {d.areas.doneLabel[r.areas.includes("places") ? "places" : "ai"]}
           </span>
@@ -64,8 +65,10 @@ export function ReferenceCard({ reference, showStatus = false, kinds, lang = "pt
       </div>
       <div className="px-1 pt-2">
         <p className="text-[13px] leading-[18px] text-ink-3">
-          {platformLabel(lang, r.sourcePlatform)}
-          {yearOf(r.metadata.publishedAt ?? r.createdAt) ? ` · ${yearOf(r.metadata.publishedAt ?? r.createdAt)}` : ""}
+          {/* A place says where it is and whether it is still to visit; anything else, where it came from. */}
+          {place?.city
+            ? `${place.city} · ${r.doneAt ? d.areas.doneLabel.places : d.areas.todo.places}`
+            : `${platformLabel(lang, r.sourcePlatform)}${yearOf(r.metadata.publishedAt ?? r.createdAt) ? ` · ${yearOf(r.metadata.publishedAt ?? r.createdAt)}` : ""}`}
         </p>
         <h3 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-5">{displayTitle(r.title, d.card.untitled)}</h3>
         {cats.length > 0 && <p className="mt-1 line-clamp-1 text-[13px] leading-[18px] text-ink-2">{cats.join(" · ")}</p>}

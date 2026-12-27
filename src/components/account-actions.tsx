@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { withBase } from "@/lib/base-path";
 import { useT } from "./lang-provider";
 import { BrainThink } from "./brain-think";
 
-type ErrorKey = "password" | "wrong" | "owner" | "limited" | "server";
+type ErrorKey = "password" | "wrong" | "owner" | "limited" | "server" | "empty" | "offline";
 
 const field = "h-11 w-full rounded-[10px] bg-fill px-3 text-[16px] text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent-ink/70 lg:h-10";
 const row = "flex min-h-12 items-center justify-between gap-3 py-2";
@@ -18,7 +19,7 @@ async function call(path: string, method: "POST" | "DELETE", body?: unknown): Pr
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
     return (["password", "wrong", "owner", "limited"] as const).find((k) => k === error) ?? "server";
   } catch {
-    return "server";
+    return navigator.onLine ? "server" : "offline";
   }
 }
 
@@ -29,14 +30,21 @@ async function call(path: string, method: "POST" | "DELETE", body?: unknown): Pr
  */
 export function AccountActions({ owner, changed }: { owner: boolean; changed: boolean }) {
   const d = useT();
+  const router = useRouter();
   const a = d.account;
   const [pwError, setPwError] = useState<ErrorKey | null>(null);
   const [delError, setDelError] = useState<ErrorKey | null>(null);
   const [busy, setBusy] = useState<"pw" | "sessions" | "delete" | null>(null);
+  const [sessions, setSessions] = useState<ErrorKey | "done" | null>(null);
+  // "Senha alterada" shows once: the address drops its ?senha=alterada so a reload does not repeat it.
+  useEffect(() => {
+    if (changed) window.history.replaceState(null, "", window.location.pathname);
+  }, [changed]);
 
   async function onPassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    if (!form.get("current") || !form.get("next")) return setPwError("empty");
     setBusy("pw");
     const error = await call("/api/account/password", "POST", { current: form.get("current"), next: form.get("next") });
     setPwError(error);
@@ -47,13 +55,18 @@ export function AccountActions({ owner, changed }: { owner: boolean; changed: bo
   async function onSessions(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy("sessions");
-    await call("/api/account/sessions", "POST");
-    window.location.reload();
+    // The answer carries this device's new cookie; the others are out at their next tap.
+    const error = await call("/api/account/sessions", "POST");
+    setSessions(error ?? "done");
+    setBusy(null);
+    // The agent key shown above is signed over the session version: show the new one.
+    if (!error) router.refresh();
   }
 
   async function onDelete(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    if (!form.get("password")) return setDelError("empty");
     setBusy("delete");
     const error = await call("/api/account", "DELETE", { password: form.get("password") });
     setDelError(error);
@@ -96,11 +109,19 @@ export function AccountActions({ owner, changed }: { owner: boolean; changed: bo
         </a>
       </div>
 
-      <form onSubmit={onSessions} className={row}>
-        <span className="text-ink">{a.everywhere}</span>
-        <button type="submit" disabled={busy !== null} className="btn-gray h-11 px-4 text-[15px] desk:h-9">
-          {busy === "sessions" ? <BrainThink className="h-5 w-5" /> : a.everywhereButton}
-        </button>
+      <form onSubmit={onSessions} className="py-2">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <span className="text-ink">{a.everywhere}</span>
+          {/* Named in full for VoiceOver: "Sair" alone is also the account's own sign-out. */}
+          <button type="submit" disabled={busy !== null} aria-label={a.everywhere} className="btn-gray h-11 shrink-0 px-4 text-[15px] desk:h-9">
+            {busy === "sessions" ? <BrainThink className="h-5 w-5" /> : a.everywhereButton}
+          </button>
+        </div>
+        {sessions && (
+          <p role={sessions === "done" ? "status" : "alert"} className={sessions === "done" ? "pt-1 text-[14px] text-ink" : "pt-1 text-[14px] text-danger"}>
+            {sessions === "done" ? a.everywhereDone : a.errors[sessions]}
+          </p>
+        )}
       </form>
 
       {!owner && (

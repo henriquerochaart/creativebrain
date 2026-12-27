@@ -16,7 +16,7 @@ export async function DELETE(req: Request) {
   if (user.isOwner) return Response.json({ error: "owner" }, { status: 403 });
   const parsed = await parseBody(req, accountDelete);
   if (!parsed.ok) return parsed.response;
-  if (!(await allowAuthAttempt("login", user.email))) return Response.json({ error: "limited" }, { status: 429 });
+  if (!(await allowAuthAttempt("confirm", user.email))) return Response.json({ error: "limited" }, { status: 429 });
   if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
     await authFailed();
     return Response.json({ error: "wrong" }, { status: 400 });

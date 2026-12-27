@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 export async function generateMetadata({ params }: { params: Promise<{ area: string }> }) {
   const { d } = await dict();
   const { area } = await params;
-  return { title: d.areas.names[area] ?? d.home.categories };
+  if (!d.areas.names[area]) notFound();
+  return { title: d.areas.names[area] };
 }
 
 export default async function AreaPage({ params, searchParams }: { params: Promise<{ area: string }>; searchParams: Promise<{ done?: string }> }) {

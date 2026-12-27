@@ -6,6 +6,7 @@ import { Star, RefreshCw, Trash2, Plus, Check } from "lucide-react";
 import { api, errorText } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useT } from "./lang-provider";
+import { useAdd } from "./add-sheet";
 import { usePopover } from "./use-popover";
 import { Emoji } from "./emoji";
 
@@ -84,20 +85,28 @@ export function DeleteButton({ id }: { id: string }) {
   const router = useRouter();
   const d = useT();
   const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { notify } = useAdd();
   return (
     <>
       <button
         type="button"
+        disabled={busy}
         onClick={async () => {
           if (!confirm) return setConfirm(true);
+          // One delete per confirmation: a second tap while it runs would ask for a row already gone.
+          if (busy) return;
+          setBusy(true);
           setError(null);
           try {
             await api(`/api/references/${id}`, { method: "DELETE" });
+            notify({ kind: "ok", text: d.reference.deleted });
             router.push("/");
             router.refresh();
           } catch (err) {
             setConfirm(false);
+            setBusy(false);
             setError(errorText(err));
           }
         }}

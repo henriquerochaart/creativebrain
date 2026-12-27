@@ -234,6 +234,8 @@ export class GraphEngine {
     this.size = { w, h };
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
+    // Until the person pans or zooms, the whole graph stays framed (a rotated phone, a wider window).
+    if (this.placed && !this.touched) this.fit();
     this.draw();
   }
 
