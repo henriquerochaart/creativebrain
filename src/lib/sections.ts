@@ -33,7 +33,7 @@ export function within(path: string, href: string): boolean {
 
 /** The tab a path belongs to, for the tab bar's selection and the back link. */
 export function tabOf(path: string): "home" | "search" | "collections" | "settings" | null {
-  if (path === "/" || HOME_HUB.includes(path) || within(path, "/c")) return "home";
+  if (path === "/" || HOME_HUB.includes(path) || within(path, "/c") || within(path, "/a")) return "home";
   if (within(path, "/search")) return "search";
   if (within(path, "/collections") || COLLECTIONS_HUB.some((h) => within(path, h))) return "collections";
   if (within(path, "/settings") || SETTINGS_HUB.some((h) => within(path, h.href))) return "settings";
@@ -46,7 +46,8 @@ export function tabOf(path: string): "home" | "search" | "collections" | "settin
  */
 export function parentOf(path: string): "/" | "/settings" | "/collections" | null {
   // A category (/c/subject/Design) is opened from Início's Categorias.
-  if (HOME_HUB.includes(path) || /^\/c\/[^/]+\/[^/]+$/.test(path)) return "/";
+  // An area (/a/places) is opened from Início's first section.
+  if (HOME_HUB.includes(path) || /^\/c\/[^/]+\/[^/]+$/.test(path) || /^\/a\/[^/]+$/.test(path)) return "/";
   if (SETTINGS_HUB.some((h) => path === h.href)) return "/settings";
   if (COLLECTIONS_HUB.includes(path) || /^\/collections\/[^/]+$/.test(path)) return "/collections";
   return null;

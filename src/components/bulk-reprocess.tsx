@@ -48,7 +48,7 @@ export function BulkReprocess({
         type="button"
         disabled={state.running}
         onClick={run}
-        className="btn-gray h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]"
+        className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]"
       >
         <RefreshCw className={cn("h-3.5 w-3.5", state.running && "animate-spin")} /> {label}
       </button>

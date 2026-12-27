@@ -1,6 +1,9 @@
 import { ReferenceGrid } from "@/components/reference-grid";
 import { listReferences, toPublic } from "@/server/references";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
+
+export const generateMetadata = titled((d) => d.nav.saved);
 
 export default async function SavedPage() {
   const { lang, d } = await dict();

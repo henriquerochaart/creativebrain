@@ -69,7 +69,7 @@ describe("MCP tools", () => {
     const { client } = await connect(() => ({}));
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const name of ["brain_vocabulary", "save_reference", "understand_reference", "reference_status", "add_to_collection", "create_collection", "search_references"]) expect(names).toContain(name);
+    for (const name of ["brain_vocabulary", "save_reference", "understand_reference", "reference_status", "add_to_collection", "create_collection", "search_references", "list_area", "mark_done"]) expect(names).toContain(name);
     const save = tools.find((t) => t.name === "save_reference")!;
     const u = (save.inputSchema.properties as Record<string, { properties: Record<string, { description?: string }> }>).understanding;
     expect(u.properties.subjects.description).toContain("Advertising");
@@ -103,6 +103,21 @@ describe("MCP tools", () => {
     expect(calls[0].path).toBe("/api/references/pending?limit=5");
     await client.callTool({ name: "understand_reference", arguments: { id: "p1", understanding, model: "muse", transcript: "Olha isso" } });
     expect(calls[1]).toMatchObject({ path: "/api/references/p1/understanding", method: "POST", body: { model: "muse", transcript: "Olha isso" } });
+  });
+
+  it("lists an area's reminders, ticks one off and files a reference by hand", async () => {
+    const place = { ...ref, id: "pl1", title: "Mocotó", ai: { place: { name: "Mocotó", city: "São Paulo" }, todo: "Ir no almoço de sábado" }, doneAt: null };
+    const { client, calls } = await connect((path) => (path.startsWith("/api/references?") ? { references: [place] } : { reference: place }));
+    const list = await client.callTool({ name: "list_area", arguments: { area: "places", done: false } });
+    const text = (list.content as { text: string }[])[0].text;
+    expect(text).toContain("Mocotó, São Paulo · Ir no almoço de sábado");
+    expect(calls[0].path).toBe("/api/references?area=places&limit=40&done=0");
+    await client.callTool({ name: "mark_done", arguments: { id: "pl1", done: true } });
+    expect(calls[1]).toMatchObject({ path: "/api/references/pl1", method: "PATCH", body: { done: true } });
+    await client.callTool({ name: "set_areas", arguments: { id: "pl1", areas: ["places", "decor"] } });
+    expect(calls[2]).toMatchObject({ path: "/api/references/pl1", method: "PATCH", body: { areas: ["places", "decor"] } });
+    const bad = await client.callTool({ name: "set_areas", arguments: { id: "pl1", areas: ["astrology"] } });
+    expect(bad.isError).toBe(true);
   });
 
   it("hands an API refusal back to the agent as an error it can read", async () => {

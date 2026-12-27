@@ -12,6 +12,15 @@ type Kind = (typeof KINDS)[number];
 
 const TAXONOMY_OF: Partial<Record<Kind, "subjects" | "formats" | "principles">> = { subject: "subjects", format: "formats", principle: "principles" };
 
+export async function generateMetadata({ params }: { params: Promise<{ kind: string; value: string }> }) {
+  const { lang, d } = await dict();
+  const { kind, value: raw } = await params;
+  const value = decodeURIComponent(raw);
+  const taxonomy = TAXONOMY_OF[kind as Kind];
+  const title = kind === "tag" ? `#${value}` : kind === "platform" ? platformLabel(lang, value) : kind === "type" ? (d.home.kinds[value] ?? value) : taxonomy ? taxonomyLabel(lang, taxonomy, value) : value;
+  return { title };
+}
+
 export default async function CategoryPage({ params }: { params: Promise<{ kind: string; value: string }> }) {
   const { lang, d } = await dict();
   const { kind: rawKind, value: raw } = await params;

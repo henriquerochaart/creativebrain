@@ -4,8 +4,11 @@ import { ReferenceGrid } from "@/components/reference-grid";
 import { Thumb } from "@/components/thumb";
 import { dict } from "@/server/lang";
 import { taxonomyLabel } from "@/lib/i18n";
+import { titled } from "@/server/page-title";
 
 /** "Show me something I haven't thought of, but that fits what I like." */
+export const generateMetadata = titled((d) => d.nav.discover);
+
 export default async function DiscoverPage() {
   const { lang, d } = await dict();
   const data = await discover(12).catch(() => null);

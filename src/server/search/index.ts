@@ -19,6 +19,10 @@ export type SearchFilters = {
   collectionId?: string;
   status?: string;
   mediaType?: string;
+  /** One of AREAS (taxonomy.ts). */
+  area?: string;
+  /** For the reminder areas: true keeps what is done, false what is still to do. */
+  done?: boolean;
 };
 
 export type SearchHit = {
@@ -45,6 +49,8 @@ function filterSql(uid: string, f: SearchFilters): SQL {
   if (f.principle) parts.push(sql`${f.principle} = ANY(r.principles)`);
   if (f.tag) parts.push(sql`${f.tag} = ANY(r.tags)`);
   if (f.brand) parts.push(sql`lower(r.brand) = lower(${f.brand})`);
+  if (f.area) parts.push(sql`${f.area} = ANY(r.areas)`);
+  if (f.done !== undefined) parts.push(f.done ? sql`r.done_at IS NOT NULL` : sql`r.done_at IS NULL`);
   if (f.collectionId) parts.push(sql`EXISTS (SELECT 1 FROM collection_items ci WHERE ci.reference_id = r.id AND ci.collection_id = ${f.collectionId})`);
   return sql.join(parts, sql` AND `);
 }
@@ -55,6 +61,53 @@ async function keywordSearch(uid: string, q: string, f: SearchFilters, limit: nu
     FROM "references" r
     WHERE ${filterSql(uid, f)} AND r.fts @@ websearch_to_tsquery('simple', ${q})
     ORDER BY score DESC
+    LIMIT ${limit}`);
+  return rows.rows.map((r) => ({ id: r.id, score: Number(r.score) }));
+}
+
+// Words that carry no meaning in a question ("o restaurante que o João indicou"), in both languages.
+const STOPWORDS = new Set(
+  "a o as os um uma uns umas de da do das dos em na no nas nos por para pra com sem que quem qual e ou se eu me meu minha voce você ele ela isso esse essa este esta aquele aquela foi era tem ter sobre como mais muito the an of to in on for with and or that which who what my me i it this those these is was about".split(" "),
+);
+const ACCENTED = "áàâãäåéèêëíìîïóòôõöúùûüçñ";
+const PLAIN = "aaaaaaeeeeiiiiooooouuuucn";
+
+/** Lowercase, accents off: "João" and "joao" are one word to a person typing on a phone. */
+export function foldWord(w: string): string {
+  let out = "";
+  for (const ch of w.toLowerCase()) {
+    const i = ACCENTED.indexOf(ch);
+    out += i >= 0 ? PLAIN[i] : ch;
+  }
+  return out;
+}
+
+/** The words of a query worth matching on their own: folded, no stopwords, at least 3 letters. */
+export function looseWords(q: string): string[] {
+  const words = q
+    .split(/[^\p{L}\p{N}]+/u)
+    .map(foldWord)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  return [...new Set(words)].slice(0, 8);
+}
+
+/**
+ * The forgiving keyword list: each meaningful word matched anywhere in the reference's text,
+ * accents ignored and prefixes allowed ("restaurant" finds "restaurante"), ranked by how many
+ * words match. Full-text search wants every word, accents included, so a question in plain
+ * language or a word typed without its accent found nothing.
+ */
+async function looseSearch(uid: string, q: string, f: SearchFilters, limit: number) {
+  const words = looseWords(q);
+  if (!words.length) return [];
+  const folded = sql`translate(lower(coalesce(r.title, '') || ' ' || coalesce(r.brand, '') || ' ' || coalesce(r.search_text, '')), ${ACCENTED}, ${PLAIN})`;
+  const hits = words.map((w) => sql`(CASE WHEN ${folded} LIKE ${`%${w}%`} THEN 1 ELSE 0 END)`);
+  const score = sql.join(hits, sql` + `);
+  const rows = await db.execute<{ id: string; score: number }>(sql`
+    SELECT r.id, (${score})::float AS score
+    FROM "references" r
+    WHERE ${filterSql(uid, f)} AND (${score}) > 0
+    ORDER BY score DESC, r.created_at DESC
     LIMIT ${limit}`);
   return rows.rows.map((r) => ({ id: r.id, score: Number(r.score) }));
 }
@@ -104,7 +157,10 @@ export async function search(query: string, opts: { mode?: SearchMode; filters?:
   }
 
   const lists: { name: string; items: { id: string; score: number }[]; weight?: number }[] = [];
-  if (q && (mode === "hybrid" || mode === "keyword")) lists.push({ name: "keyword", items: await keywordSearch(uid, q, filters, per), weight: 1 });
+  if (q && (mode === "hybrid" || mode === "keyword")) {
+    lists.push({ name: "keyword", items: await keywordSearch(uid, q, filters, per), weight: 1 });
+    lists.push({ name: "loose", items: await looseSearch(uid, q, filters, per), weight: 0.8 });
+  }
   if (vec) {
     if (mode === "hybrid" || mode === "semantic") lists.push({ name: "semantic", items: await vectorSearch(uid, "embedding_content", vec, filters, per), weight: 1.2 });
     if (mode === "hybrid" || mode === "conceptual") {
@@ -152,6 +208,8 @@ export function mapRow(r: Record<string, unknown>): Reference {
     tags: get("tags") ?? [],
     principles: get("principles") ?? [],
     concepts: get("concepts") ?? [],
+    areas: get("areas") ?? [],
+    doneAt: get("done_at") ? new Date(get("done_at") as string) : null,
     saved: get("saved") ?? false,
     userNote: get("user_note"),
     embeddingContent: null,

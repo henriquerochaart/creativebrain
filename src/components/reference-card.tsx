@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Check } from "lucide-react";
 import type { PublicReference } from "@/server/references";
 import { Thumb } from "./thumb";
 import { StatusDot } from "./status-dot";
@@ -38,13 +39,20 @@ export function ReferenceCard({ reference, showStatus = false, kinds, lang = "pt
             <BrainThink className="text-[15px]" />
           </span>
         )}
+        {/* A place visited or an AI idea tried says so wherever it shows, search results included. */}
+        {r.doneAt && r.areas?.some((a) => a === "places" || a === "ai") && (
+          <span className="material absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-ink">
+            <Check className="h-3.5 w-3.5 text-accent-ink" aria-hidden />
+            {d.areas.doneLabel[r.areas.includes("places") ? "places" : "ai"]}
+          </span>
+        )}
         {unfinished && !inFlight && (
           <span className="material absolute right-2.5 top-2.5 rounded-full px-2.5 py-1">
             <StatusDot status={r.status} step={r.processingStep} lang={lang} />
           </span>
         )}
         {summary && (
-          <div className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 lg:flex">
+          <div aria-hidden className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 lg:flex">
             <p className="text-[13px] leading-snug text-white/95">“{truncate(summary, 180)}”</p>
             <div className="mt-3 flex gap-3 text-[11px] text-white/70">
               <span>{r.concepts.length} {d.card.concepts}</span>

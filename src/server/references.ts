@@ -6,7 +6,7 @@ import { collectionItems, collections, referenceRelations, references, type Refe
 import { detectPlatform, isProbablyUrl, normalizeUrl } from "./connectors";
 import { enqueueIngest } from "./queue";
 import { extensionFor, getStorage } from "./storage";
-import { SIMILARITY_KINDS, slugify, type SimilarityKind } from "./taxonomy";
+import { AREAS, SIMILARITY_KINDS, slugify, type SimilarityKind } from "./taxonomy";
 import { nearest } from "./pipeline/relate";
 import { mapRow } from "./search";
 import { userId } from "./tenant";
@@ -37,15 +37,18 @@ export async function getReference(id: string): Promise<Reference | null> {
   return row ?? null;
 }
 
-export async function listReferences(opts: { status?: string; limit?: number; offset?: number; saved?: boolean } = {}) {
+export async function listReferences(opts: { status?: string; limit?: number; offset?: number; saved?: boolean; area?: string; done?: boolean } = {}) {
   const conds = [eq(references.userId, await userId())];
   if (opts.status) conds.push(eq(references.status, opts.status));
   if (opts.saved !== undefined) conds.push(eq(references.saved, opts.saved));
+  if (opts.area) conds.push(sql`${opts.area} = ANY(${references.areas})`);
+  if (opts.done !== undefined) conds.push(opts.done ? sql`${references.doneAt} IS NOT NULL` : sql`${references.doneAt} IS NULL`);
   return db
     .select(LIST_COLUMNS)
     .from(references)
     .where(and(...conds))
-    .orderBy(desc(references.createdAt))
+    // Done ones newest-done first; everything else newest first.
+    .orderBy(...(opts.done ? [desc(references.doneAt)] : []), desc(references.createdAt))
     .limit(opts.limit ?? 60)
     .offset(opts.offset ?? 0);
 }
@@ -179,10 +182,17 @@ export async function reprocessReference(id: string) {
   return enqueueIngest(id);
 }
 
-export async function updateReference(id: string, patch: { saved?: boolean; userNote?: string | null; title?: string; tags?: string[]; subjects?: string[]; formats?: string[]; principles?: string[] }) {
+export async function updateReference(id: string, patch: { saved?: boolean; userNote?: string | null; title?: string; tags?: string[]; subjects?: string[]; formats?: string[]; principles?: string[]; areas?: string[]; done?: boolean }) {
+  const { done, areas, ...rest } = patch;
   const [row] = await db
     .update(references)
-    .set({ ...patch, updatedAt: new Date() })
+    .set({
+      ...rest,
+      ...(done === undefined ? {} : { doneAt: done ? new Date() : null }),
+      // Chosen by hand: a new reading by the model keeps them.
+      ...(areas === undefined ? {} : { areas: AREAS.filter((a) => areas.includes(a)), metadata: sql`${references.metadata} || '{"areasByHand": true}'::jsonb` }),
+      updatedAt: new Date(),
+    })
     .where(and(eq(references.id, id), eq(references.userId, await userId())))
     .returning();
   return row ?? null;
@@ -328,6 +338,14 @@ export async function platformCounts() {
   const rows = await db.execute<{ value: string; count: number }>(sql`
     SELECT source_platform AS value, count(*)::int AS count FROM "references" WHERE user_id = ${await userId()} GROUP BY source_platform ORDER BY count DESC`);
   return rows.rows;
+}
+
+/** Per area: how many references, and how many still to do (places to go, AI ideas to test). */
+export async function areaCounts(): Promise<Record<string, { total: number; todo: number }>> {
+  const rows = await db.execute<{ area: string; total: number; todo: number }>(sql`
+    SELECT a AS area, count(*)::int AS total, count(*) FILTER (WHERE r.done_at IS NULL)::int AS todo
+    FROM "references" r, unnest(r.areas) a WHERE r.user_id = ${await userId()} GROUP BY a`);
+  return Object.fromEntries(rows.rows.map((r) => [r.area, { total: r.total, todo: r.todo }]));
 }
 
 /** How many references of each media type and each source platform: the library's quick filters. */

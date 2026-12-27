@@ -27,7 +27,8 @@ export function ReferenceGrid({
       </div>
     );
   return (
-    <div className="masonry">
+    // Few cards in many columns balance into an empty last column: cap the columns by the count.
+    <div className="masonry" style={{ "--cols": Math.max(2, Math.floor(references.length / 2.5)) } as React.CSSProperties}>
       {references.map((r) => (
         <ReferenceCard key={r.id} reference={r} showStatus={showStatus} kinds={kindsById?.[r.id]} lang={lang} />
       ))}

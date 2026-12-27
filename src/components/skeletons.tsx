@@ -132,7 +132,7 @@ export function SettingsSkeleton() {
   );
 }
 
-/** A titled masonry: Recentes, Salvos, or a collection whose name is not known yet (a bone). */
+/** A titled masonry: Recentes, Favoritos, or a collection whose name is not known yet (a bone). */
 export function GallerySkeleton({ title }: { title?: "recent" | "saved" }) {
   const d = useT();
   return (
@@ -151,9 +151,9 @@ export function ReferenceSkeleton() {
         <Bone className="h-3 w-24" />
         <Bone className="h-8 w-4/5" />
         <div className="flex gap-2 pt-2">
-          <Bone className="h-11 w-28 rounded-full lg:h-9" />
-          <Bone className="h-11 w-24 rounded-full lg:h-9" />
-          <Bone className="h-11 w-24 rounded-full lg:h-9" />
+          <Bone className="h-11 w-28 rounded-full desk:h-9" />
+          <Bone className="h-11 w-24 rounded-full desk:h-9" />
+          <Bone className="h-11 w-24 rounded-full desk:h-9" />
         </div>
       </div>
       <div className="space-y-2.5">

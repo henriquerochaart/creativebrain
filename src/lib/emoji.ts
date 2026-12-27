@@ -44,6 +44,17 @@ export const SUBJECT_ICON: Record<string, string> = {
   Business: "briefcase",
 };
 
+/** The library's areas (taxonomy.ts AREAS), in their order on Início. */
+export const AREA_ICON: Record<string, string> = {
+  places: "map",
+  ai: "robot",
+  design: "artist-palette",
+  fashion: "dress",
+  film: "popcorn",
+  decor: "armchair",
+  content: "video-camera",
+};
+
 /** Display order of the quick filters: what people save most from first. */
 export const TYPE_ORDER = ["video", "image", "website", "pdf", "text", "audio"] as const;
 export const PLATFORM_ORDER = ["instagram", "tiktok", "youtube", "behance", "pinterest"] as const;

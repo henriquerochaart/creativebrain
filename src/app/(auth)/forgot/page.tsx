@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
 import { ForgotForm } from "@/components/auth-form";
@@ -11,6 +12,9 @@ export default async function ForgotPage() {
   return (
     <AuthCard pose="pensando" title={d.auth.forgot}>
       <ForgotForm minutes={RESET_MINUTES} />
+      <Link href="/login" className="mt-3 inline-flex h-11 items-center text-[17px] text-accent-ink">
+        {d.auth.login}
+      </Link>
     </AuthCard>
   );
 }

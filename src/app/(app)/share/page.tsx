@@ -75,7 +75,7 @@ function ConfirmShare({ input, note, d }: { input: string; note: string | null; 
       <form action={confirmShare}>
         <input type="hidden" name="input" value={input} />
         {note && <input type="hidden" name="note" value={note} />}
-        <button type="submit" className="btn-filled h-11 px-6 text-[17px] lg:h-9">
+        <button type="submit" className="btn-filled h-11 px-6 text-[17px] desk:h-9">
           {d.share.confirm}
         </button>
       </form>

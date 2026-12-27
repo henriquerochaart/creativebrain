@@ -59,7 +59,7 @@ export function ThinkMode() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), void think(q))}
-          rows={2}
+          rows={3}
           placeholder={d.think.placeholder}
           aria-label={d.think.placeholder}
           className="w-full resize-none bg-transparent px-4 py-3 text-lg outline-none placeholder:text-ink-3"

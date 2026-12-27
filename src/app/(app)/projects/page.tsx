@@ -3,6 +3,9 @@ import { listProjects } from "@/server/projects";
 import { NewProject } from "@/components/project-actions";
 import { timeAgo, localeOf } from "@/lib/utils";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
+
+export const generateMetadata = titled((d) => d.nav.projects);
 
 export default async function ProjectsPage() {
   const { lang, d } = await dict();

@@ -7,7 +7,7 @@ import { BrainThink } from "./brain-think";
 
 type ErrorKey = "password" | "wrong" | "owner" | "limited" | "server";
 
-const field = "h-11 w-full rounded-[10px] bg-fill px-3 text-[16px] text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent-ink/40 lg:h-10";
+const field = "h-11 w-full rounded-[10px] bg-fill px-3 text-[16px] text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent-ink/70 lg:h-10";
 const row = "flex min-h-12 items-center justify-between gap-3 py-2";
 
 /** POSTs (or DELETEs) JSON to an account route: null on success, else the error the route named. */
@@ -83,7 +83,7 @@ export function AccountActions({ owner, changed }: { owner: boolean; changed: bo
               {a.changed}
             </p>
           )}
-          <button type="submit" disabled={busy !== null} className="btn-gray h-11 px-4 text-[15px] lg:h-9">
+          <button type="submit" disabled={busy !== null} className="btn-gray h-11 px-4 text-[15px] desk:h-9">
             {busy === "pw" ? <BrainThink className="h-5 w-5" /> : d.auth.savePassword}
           </button>
         </form>
@@ -91,14 +91,14 @@ export function AccountActions({ owner, changed }: { owner: boolean; changed: bo
 
       <div className={row}>
         <span className="text-ink">{a.export}</span>
-        <a href={withBase("/api/export")} download className="btn-gray inline-flex h-11 items-center px-4 text-[15px] lg:h-9">
+        <a href={withBase("/api/export")} download className="btn-gray inline-flex h-11 items-center px-4 text-[15px] desk:h-9">
           {a.download}
         </a>
       </div>
 
       <form onSubmit={onSessions} className={row}>
         <span className="text-ink">{a.everywhere}</span>
-        <button type="submit" disabled={busy !== null} className="btn-gray h-11 px-4 text-[15px] lg:h-9">
+        <button type="submit" disabled={busy !== null} className="btn-gray h-11 px-4 text-[15px] desk:h-9">
           {busy === "sessions" ? <BrainThink className="h-5 w-5" /> : a.everywhereButton}
         </button>
       </form>
@@ -119,7 +119,7 @@ export function AccountActions({ owner, changed }: { owner: boolean; changed: bo
                 {a.errors[delError]}
               </p>
             )}
-            <button type="submit" disabled={busy !== null} className="h-11 rounded-full bg-danger px-4 text-[15px] font-semibold text-white disabled:opacity-60 lg:h-9">
+            <button type="submit" disabled={busy !== null} className="h-11 rounded-full bg-danger px-4 text-[15px] font-semibold text-white disabled:opacity-60 desk:h-9">
               {busy === "delete" ? <BrainThink className="h-5 w-5" /> : a.deleteConfirm}
             </button>
           </form>

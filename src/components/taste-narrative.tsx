@@ -30,7 +30,7 @@ export function TasteNarrative() {
               setBusy(false);
             }
           }}
-          className="btn-gray h-11 gap-2 px-3.5 text-[15px] lg:h-9 lg:text-[13px]"
+          className="btn-gray h-11 gap-2 px-3.5 text-[15px] desk:h-9 desk:text-[13px]"
         >
           <Sparkles className="h-3.5 w-3.5" /> {busy ? d.patterns.reading : n ? d.patterns.readAgain : d.patterns.whatDoILike}
         </button>

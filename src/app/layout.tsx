@@ -14,7 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const cover = { url: withBase("/social/cover.jpg"), width: 1200, height: 630, alt: d.app.short };
   return {
     metadataBase: new URL(await publicOrigin()),
-    title: d.app.name,
+    // Each screen names itself ("Lugares · Brain"); Início is plain Brain.
+    title: { default: d.app.name, template: "%s · Brain" },
     openGraph: { type: "website", siteName: d.app.name, title: d.app.name, description: d.app.description, url: withBase("/") || "/", locale: localeOf(lang).replace("-", "_"), images: [cover] },
     twitter: { card: "summary_large_image", title: d.app.name, description: d.app.description, images: [cover] },
     description: d.app.description,

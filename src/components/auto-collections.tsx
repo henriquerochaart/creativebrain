@@ -64,7 +64,7 @@ export function AutoCollections() {
                     {d.collections.created}
                   </Link>
                 ) : (
-                  <button type="button" onClick={() => void accept(p)} disabled={p.existing} className="btn-gray h-11 shrink-0 px-3 text-[13px] lg:h-8 lg:text-[12px]">
+                  <button type="button" onClick={() => void accept(p)} disabled={p.existing} className="btn-gray h-11 shrink-0 px-3 text-[13px] desk:h-8 desk:text-[12px]">
                     {p.existing ? d.collections.exists : d.collections.createN(p.referenceIds.length)}
                   </button>
                 )}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AREAS } from "./taxonomy";
 
 /**
  * What each API route accepts, field by field. A body is parsed against its schema before it
@@ -27,6 +28,8 @@ export const referencePatch = z.object({
   subjects: words.optional(),
   formats: words.optional(),
   principles: words.optional(),
+  areas: z.array(z.enum(AREAS)).max(AREAS.length).optional(),
+  done: z.boolean().optional(),
 });
 
 export const collectionCreate = z.object({ name: text(80).min(1), emoji: text(16).nullable().optional(), description: text(500).nullable().optional() });

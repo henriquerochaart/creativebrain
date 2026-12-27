@@ -25,7 +25,7 @@ export function LangSwitch() {
 
   return (
     // UISegmentedControl: a gray track, the selected segment a raised thumb.
-    <div className={cn("flex h-11 items-center rounded-[11px] bg-fill p-0.5 text-[15px] lg:h-8 lg:rounded-[9px] lg:text-[13px]", pending && "opacity-60")} role="group" aria-label={t(lang).header.language}>
+    <div className={cn("flex h-11 items-center rounded-[11px] bg-fill p-0.5 text-[15px] desk:h-8 desk:rounded-[9px] desk:text-[13px]", pending && "opacity-60")} role="group" aria-label={t(lang).header.language}>
       {LANGS.map((l) => (
         <button
           key={l}

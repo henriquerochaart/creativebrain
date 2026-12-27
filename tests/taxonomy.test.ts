@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CREATIVE_PRINCIPLES, SUBJECTS, canonical, normalizeTag, slugify } from "@/server/taxonomy";
-import { toReferenceAI, buildSearchText } from "@/server/pipeline/ingest";
+import { areasOf, toReferenceAI, buildSearchText } from "@/server/pipeline/ingest";
 import { embeddingTexts } from "@/server/pipeline/embed";
 import { synthesisPrompt } from "@/server/ai/prompts";
 import { UnderstandingSchema, type Understanding } from "@/server/ai/schemas";
@@ -42,6 +42,9 @@ const understanding: Understanding = {
   audience: "urban 18-34",
   language: "pt",
   sites: [],
+  areas: ["Design", "Nope", "film"],
+  place: null,
+  todo: null,
   visualAnalysis: {
     description: "Urban square, red LED wall, crowd.",
     environment: ["urban"],
@@ -72,6 +75,14 @@ describe("understanding → reference AI", () => {
     expect(ai.concepts).toContain("experiential");
     expect(ai.model).toBe("test-model");
   });
+  it("maps areas onto the list, and files a located place under places", () => {
+    expect(areasOf(understanding)).toEqual(["design", "film"]);
+    expect(areasOf({ areas: ["fashion"], place: { name: "Mocotó", address: null, city: "São Paulo", country: null } })).toEqual(["places", "fashion"]);
+    const ai = toReferenceAI({ ...understanding, place: { name: " Mocotó ", address: "", city: "São Paulo", country: null }, todo: " Ir no almoço " }, "m");
+    expect(ai.place).toEqual({ name: "Mocotó", address: null, city: "São Paulo", country: null });
+    expect(ai.todo).toBe("Ir no almoço");
+  });
+
   it("builds four distinct embedding texts", () => {
     const ai = toReferenceAI(understanding, "m");
     const t = embeddingTexts({ title: understanding.title, brand: "Netflix", ai, content: { visualAnalysis: understanding.visualAnalysis, transcript: "hello" } });

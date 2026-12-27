@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
 import { AuthForm } from "@/components/auth-form";
@@ -14,6 +15,9 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   return (
     <AuthCard pose="feliz" title={d.auth.register}>
       <AuthForm mode="register" next={next} />
+      <Link href={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="mt-3 inline-flex h-11 items-center text-[17px] text-accent-ink">
+        {d.auth.haveAccount}
+      </Link>
     </AuthCard>
   );
 }

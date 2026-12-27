@@ -40,7 +40,7 @@ export function SaveToggle({ id, saved }: { id: string; saved: boolean }) {
             setError(errorText(err));
           }
         }}
-        className="btn-gray h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]"
+        className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]"
       >
         <Star className={cn("h-3.5 w-3.5", on && "fill-warning text-warning")} /> {on ? d.reference.saved : d.reference.save}
       </button>
@@ -71,7 +71,7 @@ export function ReprocessButton({ id }: { id: string }) {
             }
           })
         }
-        className="btn-gray h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]"
+        className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]"
       >
         <RefreshCw className={cn("h-3.5 w-3.5", pending && "animate-spin")} /> {d.reference.reUnderstand}
       </button>
@@ -103,7 +103,7 @@ export function DeleteButton({ id }: { id: string }) {
         }}
         onBlur={() => setConfirm(false)}
         // Destructive: systemRed label from the start; the confirm step fills it so the second tap is unmistakable.
-        className={cn(confirm ? "btn-filled bg-danger! text-white!" : "btn-gray text-danger!", "h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]")}
+        className={cn(confirm ? "btn-filled bg-danger! text-white!" : "btn-gray text-danger!", "h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]")}
       >
         <Trash2 className="h-3.5 w-3.5" /> {confirm ? d.reference.confirmDelete : d.reference.delete}
       </button>
@@ -117,33 +117,64 @@ type Col = { id: string; name: string; emoji: string | null; slug: string };
 export function CollectionPicker({ referenceId, all, member }: { referenceId: string; all: Col[]; member: Col[] }) {
   const router = useRouter();
   const d = useT();
-  const { open, wrapper, trigger, toggle: toggleMenu } = usePopover();
+  const { open, wrapper, trigger, toggle: toggleMenu, up } = usePopover();
   const [creating, setCreating] = useState("");
-  const memberIds = new Set(member.map((m) => m.id));
+  // Membership is kept here and changes at the tap; the server's answer only confirms it. Waiting on
+  // the page refresh showed the old state for seconds, and a second tap then undid the first.
+  const [memberIds, setMemberIds] = useState(() => new Set(member.map((m) => m.id)));
+  const [made, setMade] = useState<Col[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cols = [...all, ...made.filter((m) => !all.some((c) => c.id === m.id))];
+  const flip = (id: string, on: boolean) =>
+    setMemberIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   async function toggle(c: Col) {
-    if (memberIds.has(c.id)) await api(`/api/collections/${c.id}/items?referenceId=${referenceId}`, { method: "DELETE" });
-    else await api(`/api/collections/${c.id}/items`, { method: "POST", body: JSON.stringify({ referenceId }) });
-    router.refresh();
+    const had = memberIds.has(c.id);
+    flip(c.id, !had);
+    setBusy(c.id);
+    setError(null);
+    try {
+      if (had) await api(`/api/collections/${c.id}/items?referenceId=${referenceId}`, { method: "DELETE" });
+      else await api(`/api/collections/${c.id}/items`, { method: "POST", body: JSON.stringify({ referenceId }) });
+      router.refresh();
+    } catch (err) {
+      flip(c.id, had);
+      setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
   }
   async function create() {
     const name = creating.trim();
     if (!name) return;
-    const res = await api<{ collection: Col }>("/api/collections", { method: "POST", body: JSON.stringify({ name }) });
-    await api(`/api/collections/${res.collection.id}/items`, { method: "POST", body: JSON.stringify({ referenceId }) });
-    setCreating("");
-    router.refresh();
+    setError(null);
+    try {
+      const res = await api<{ collection: Col }>("/api/collections", { method: "POST", body: JSON.stringify({ name }) });
+      await api(`/api/collections/${res.collection.id}/items`, { method: "POST", body: JSON.stringify({ referenceId }) });
+      setMade((m) => [...m, res.collection]);
+      flip(res.collection.id, true);
+      setCreating("");
+      router.refresh();
+    } catch (err) {
+      setError(errorText(err));
+    }
   }
   return (
     <div ref={wrapper} className="relative">
-      <button ref={trigger} type="button" onClick={toggleMenu} aria-expanded={open} aria-haspopup="true" className="btn-gray h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]">
-        <Plus className="h-3.5 w-3.5" /> {member.length ? d.reference.collections(member.length) : d.reference.addToCollection}
+      <button ref={trigger} type="button" onClick={toggleMenu} aria-expanded={open} aria-haspopup="true" className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]">
+        <Plus className="h-3.5 w-3.5" /> {memberIds.size ? d.reference.collections(memberIds.size) : d.reference.addToCollection}
       </button>
       {open && (
-        <div className="material fixed inset-x-4 bottom-28 z-50 rounded-[20px] p-2 shadow-[0_10px_40px_rgba(0,0,0,0.22)] ring-1 ring-black/5 lg:absolute lg:inset-x-auto lg:bottom-auto lg:left-0 lg:mt-2 lg:w-64 lg:rounded-[14px] lg:p-1.5 dark:ring-white/10">
+        <div className={cn("material fixed inset-x-4 bottom-28 z-50 rounded-[20px] p-2 shadow-[0_10px_40px_rgba(0,0,0,0.22)] ring-1 ring-black/5 lg:absolute lg:inset-x-auto lg:left-0 lg:w-64 lg:rounded-[14px] lg:p-1.5 dark:ring-white/10", up ? "lg:bottom-full lg:mb-2" : "lg:bottom-auto lg:mt-2")}>
           <ul className="max-h-64 overflow-y-auto">
-            {all.map((c) => (
+            {cols.map((c) => (
               <li key={c.id}>
-                <button type="button" onClick={() => void toggle(c)} className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[15px] hover:bg-paper-2 focus-visible:bg-paper-2 lg:min-h-0 lg:text-[13px]">
+                <button type="button" aria-pressed={memberIds.has(c.id)} disabled={busy === c.id} onClick={() => void toggle(c)} className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[15px] hover:bg-paper-2 focus-visible:bg-paper-2 desk:min-h-0 desk:text-[13px]">
                   <span className="truncate">
                     {c.emoji ? <Emoji char={c.emoji} className="mr-1.5" /> : null}
                     {c.name}
@@ -160,11 +191,16 @@ export function CollectionPicker({ referenceId, all, member }: { referenceId: st
               void create();
             }}
           >
-            <input value={creating} onChange={(e) => setCreating(e.target.value)} placeholder={d.reference.newCollection} aria-label={d.reference.newCollection} className="h-11 w-full rounded-lg bg-paper-2 px-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/40 lg:h-8 lg:text-[13px]" />
-            <button type="submit" className="btn-filled h-11 shrink-0 px-3 text-[15px] lg:h-8 lg:text-[12px]">
+            <input value={creating} onChange={(e) => setCreating(e.target.value)} placeholder={d.reference.newCollection} aria-label={d.reference.newCollection} className="h-11 w-full rounded-lg bg-paper-2 px-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/70 desk:h-8 desk:text-[13px]" />
+            <button type="submit" className="btn-filled h-11 shrink-0 px-3 text-[15px] desk:h-8 desk:text-[12px]">
               {d.reference.add}
             </button>
           </form>
+          {error && (
+            <p role="alert" className="px-2 pt-1.5 text-[13px] text-danger">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>

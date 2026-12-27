@@ -5,14 +5,22 @@ import { AddFromQuery, AddProvider } from "@/components/add-sheet";
 import { TabBar } from "@/components/tab-bar";
 import { TabBarWithCounts } from "@/components/tab-bar-counts";
 import { PullToRefresh } from "@/components/pull-to-refresh";
+import { NavTracker } from "@/components/nav-tracker";
+import { dict } from "@/server/lang";
 
 /**
  * The app's shell, for every screen behind the login: no header; a phone navigates with the tab
  * bar, a wide screen with the sidebar. Pulling the content down refreshes it.
  */
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const { d } = await dict();
   return (
     <AddProvider>
+      {/* Keyboard: past the sidebar's two dozen stops straight to the screen. */}
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-paper">
+        {d.nav.skipToContent}
+      </a>
+      <NavTracker />
       <Suspense>
         <AddFromQuery />
       </Suspense>
@@ -23,7 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
         </div>
         {/* Bottom padding clears the floating tab bar on a phone. */}
-        <main className="min-w-0 flex-1 px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:py-8">
+        <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-32 pt-6 outline-none sm:px-6 lg:px-10 lg:py-8">
           <PullToRefresh>
             <SectionBack />
             {children}

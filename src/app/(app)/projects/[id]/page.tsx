@@ -48,7 +48,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <section>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="eyebrow">{d.projects.stages.references} · {refs.length}</h2>
-          <p className="text-[13px] text-ink-2">{selectionSentence(stats, d)}</p>
+          <p className="text-[13px] text-ink-2">{selectionSentence(stats, d, lang)}</p>
         </div>
         {stats.principles.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">

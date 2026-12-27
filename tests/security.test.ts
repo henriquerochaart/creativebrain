@@ -51,6 +51,11 @@ describe("API bodies are allowlists", () => {
     // A collection made without an emoji, and an accepted suggestion, as the components send them.
     expect(collectionCreate.safeParse({ name: "Tipografia", emoji: null }).success).toBe(true);
     expect(collectionAccept.safeParse({ name: "Cor", emoji: "🎨", rationale: "Paletas quentes.", referenceIds: [] }).success).toBe(true);
+    // The check of a place or an AI idea, and the area pills, as area-controls.tsx sends them.
+    expect(referencePatch.parse({ done: true })).toEqual({ done: true });
+    expect(referencePatch.parse({ areas: [] })).toEqual({ areas: [] });
+    expect(referencePatch.parse({ areas: ["places", "decor"] })).toEqual({ areas: ["places", "decor"] });
+    expect(referencePatch.safeParse({ areas: ["places", "astrology"] }).success).toBe(false);
     // A long conversation is trimmed to its recent part, never refused.
     const long = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `${i} ${"x".repeat(9000)}` }));
     const parsed = askBody.parse({ question: "e agora?", history: long });

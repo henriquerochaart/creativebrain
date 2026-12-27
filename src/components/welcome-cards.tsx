@@ -26,7 +26,8 @@ export function WelcomeCards({ signup, accounts }: { signup: boolean; accounts: 
   const go = (i: number) => {
     const el = track.current;
     const card = el?.children[i] as HTMLElement | undefined;
-    if (el && card) el.scrollTo({ left: card.offsetLeft - el.offsetLeft - 24, behavior: "smooth" });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (el && card) el.scrollTo({ left: card.offsetLeft - el.offsetLeft - 24, behavior: still ? "auto" : "smooth" });
   };
   const onScroll = () => {
     const el = track.current;
@@ -44,13 +45,15 @@ export function WelcomeCards({ signup, accounts }: { signup: boolean; accounts: 
         </button>
       </div>
 
+      {/* The screen's heading for a screen reader: the card on show. */}
+      <h1 className="sr-only" aria-live="polite">{titles[index]}</h1>
       <div ref={track} onScroll={onScroll} data-no-pull className="mt-2 flex flex-1 snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {titles.map((title, i) => (
           <section key={i} aria-hidden={i !== index} className="flex w-[calc(100%-1.5rem)] shrink-0 snap-start flex-col justify-between rounded-[32px] bg-accent/25 p-7">
             <div className="grid flex-1 place-items-center">
-              <Mascot pose={POSES[i]} className={cn("h-60 w-60 transition-transform duration-500", i === index ? "scale-100" : "scale-90")} />
+              <Mascot pose={POSES[i]} className={cn("h-60 w-60 transition-transform duration-500 [@media(max-height:640px)]:h-40 [@media(max-height:640px)]:w-40", i === index ? "scale-100" : "scale-90")} />
             </div>
-            <h2 className="text-[30px] font-bold leading-[36px] text-ink">{title}</h2>
+            <h2 aria-hidden className="text-[30px] font-bold leading-[36px] text-ink [@media(max-height:640px)]:text-[26px] [@media(max-height:640px)]:leading-[32px]">{title}</h2>
           </section>
         ))}
       </div>

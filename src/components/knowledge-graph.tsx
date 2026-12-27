@@ -118,17 +118,17 @@ export function KnowledgeGraph() {
       )}
 
       <div className="absolute right-3 top-3 flex gap-2">
-        <button type="button" onClick={() => engine.current?.fit()} aria-label={d.graph.fit} className="material grid h-11 w-11 place-items-center rounded-full text-ink-2 shadow-sm lg:h-9 lg:w-9">
+        <button type="button" onClick={() => engine.current?.fit()} aria-label={d.graph.fit} className="material grid h-11 w-11 place-items-center rounded-full text-ink-2 shadow-sm desk:h-9 desk:w-9">
           <LocateFixed className="h-[18px] w-[18px]" />
         </button>
-        <button type="button" onClick={() => setPanel((p) => !p)} aria-label={d.graph.settings} aria-expanded={panel} className={cn("material grid h-11 w-11 place-items-center rounded-full shadow-sm lg:h-9 lg:w-9", panel ? "text-accent-ink" : "text-ink-2")}>
+        <button type="button" onClick={() => setPanel((p) => !p)} aria-label={d.graph.settings} aria-expanded={panel} className={cn("material grid h-11 w-11 place-items-center rounded-full shadow-sm desk:h-9 desk:w-9", panel ? "text-accent-ink" : "text-ink-2")}>
           <SlidersHorizontal className="h-[18px] w-[18px]" />
         </button>
       </div>
 
       {panel && (
         <div className="material absolute right-3 top-16 max-h-[calc(100%-5rem)] w-[min(280px,calc(100%-1.5rem))] space-y-5 overflow-y-auto rounded-[20px] p-4 shadow-lg lg:top-14">
-          <label className="flex h-11 items-center gap-2 rounded-[10px] bg-fill px-3 lg:h-9">
+          <label className="flex h-11 items-center gap-2 rounded-[10px] bg-fill px-3 desk:h-9">
             <Search className="h-4 w-4 shrink-0 text-ink-3" />
             <input value={filters.query} onChange={(e) => set({ query: e.target.value })} placeholder={d.graph.filter} aria-label={d.graph.filter} className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink-3" />
           </label>
@@ -196,7 +196,7 @@ function NodeCard({ node, sticky, eyebrow, open }: { node: { id: string; type: "
 
 function Toggle({ label, on, onChange, dot }: { label: string; on: boolean; onChange: (v: boolean) => void; dot?: "principle" | "brand" }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-11 w-full items-center gap-2 text-left text-[15px] lg:min-h-9">
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-11 w-full items-center gap-2 text-left text-[15px] desk:min-h-9">
       {dot && <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", dot === "principle" ? "bg-purple" : "bg-success")} />}
       <span className="flex-1">{label}</span>
       <span aria-hidden className={cn("relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors", on ? "bg-accent" : "bg-fill-2")}>

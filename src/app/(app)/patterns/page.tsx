@@ -5,11 +5,14 @@ import { trends } from "@/server/insights";
 import { TasteNarrative } from "@/components/taste-narrative";
 import { dict } from "@/server/lang";
 import { platformLabel, taxonomyLabel, type TaxonomyKind } from "@/lib/i18n";
+import { titled } from "@/server/page-title";
 
 /**
  * MY PATTERNS — what the Brain notices about what you save.
  * V1 is deterministic aggregation over the understood repertoire; V2 layers narrative and auto-collections.
  */
+export const generateMetadata = titled((d) => d.nav.patterns);
+
 export default async function PatternsPage() {
   const { lang, d } = await dict();
   const [principles, subjects, formats, concepts, tags, brands, platforms, status, risingTags, risingPrinciples, risingConcepts] = await Promise.all([

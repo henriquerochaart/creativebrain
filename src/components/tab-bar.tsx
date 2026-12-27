@@ -34,7 +34,13 @@ export function TabBar({ failed }: { failed: number }) {
   const [pending, setPending] = useState<TabKey | null>(null);
   const [pressed, setPressed] = useState<string | null>(null);
   useEffect(() => setPending(null), [pathname]);
-  const current = pending ?? tabOf(pathname);
+  // A reference belongs to no one tab: it keeps the tab it was opened from (Início on a fresh load).
+  const [lastTab, setLastTab] = useState<TabKey>("home");
+  useEffect(() => {
+    const tab = tabOf(pathname);
+    if (tab) setLastTab(tab);
+  }, [pathname]);
+  const current = pending ?? tabOf(pathname) ?? lastTab;
   const [left, right] = [TABS.slice(0, 2), TABS.slice(2)];
   // Squish: the finger presses the item down, lifting it springs back; the tap itself (and the
   // navigation) happens on release, as a click does.
@@ -54,15 +60,17 @@ export function TabBar({ failed }: { failed: number }) {
         aria-current={on ? "page" : undefined}
         onClick={() => setPending(t.key)}
         {...press(t.key)}
-        className={cn("squish relative flex h-12 min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[10px] font-semibold", on ? "bg-accent/30 text-accent-ink" : "text-ink-3 hover:text-ink")}
+        className={cn("squish relative flex h-12 min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[10px] font-semibold", on ? "bg-accent/30 text-accent-ink" : "text-ink-2 hover:text-ink")}
       >
         <span className="relative">
           <t.Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 2} />
           {t.key === "settings" && failed > 0 && (
-            <span className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none text-white">{failed > 99 ? "99+" : failed}</span>
+            <span aria-hidden className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none text-white">{failed > 99 ? "99+" : failed}</span>
           )}
         </span>
         {d.tabs[t.key]}
+        {/* The badge is a picture of a number; a screen reader hears what it counts, after the tab's name. */}
+        {t.key === "settings" && failed > 0 && <span className="sr-only">, {d.tabFailed(failed)}</span>}
       </Link>
     );
   };

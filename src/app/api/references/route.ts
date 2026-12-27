@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 // Inline processing runs in `after()`; the function must live long enough to understand a video.
 export const maxDuration = 300;
 
-/** GET /api/references — browse with filters. */
+/** GET /api/references — browse with filters (`area`, and `done=1|0` for places and AI ideas). */
 export const GET = withAuth(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
   const rows = await browse(
@@ -24,6 +24,8 @@ export const GET = withAuth(async (req: NextRequest) => {
       brand: p.get("brand") ?? undefined,
       collectionId: p.get("collection") ?? undefined,
       mediaType: p.get("mediaType") ?? undefined,
+      area: p.get("area") ?? undefined,
+      done: p.get("done") === "1" || p.get("done") === "true" ? true : p.get("done") === "0" || p.get("done") === "false" ? false : undefined,
     },
     intParam(p.get("limit"), 60, 200),
     Math.max(0, Number.parseInt(p.get("offset") ?? "0", 10) || 0),

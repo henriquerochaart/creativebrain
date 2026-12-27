@@ -53,10 +53,11 @@ describe("project selection stats", () => {
     expect(s.brands).toEqual([{ value: "Nike", count: 2 }]);
   });
   it("writes the 'you selected N references' sentence in the reader's language", () => {
-    expect(selectionSentence(selectionStats(refs), t("en"))).toBe("You selected 3 references. 3 with participation, 1 with humor, 1 with transformation.");
-    expect(selectionSentence(selectionStats(refs), t("pt"))).toBe("Você selecionou 3 referências. 3 com participation, 1 com humor, 1 com transformation.");
-    expect(selectionSentence(selectionStats([]), t("en"))).toBe("No references selected yet.");
-    expect(selectionSentence(selectionStats([]), t("pt"))).toBe("Nenhuma referência selecionada ainda.");
+    expect(selectionSentence(selectionStats(refs), t("en"), "en")).toBe("You selected 3 references. 3 with participation, 1 with humor, 1 with transformation.");
+    // The principles in the reader's language, not the stored English vocabulary.
+    expect(selectionSentence(selectionStats(refs), t("pt"), "pt")).toBe("Você selecionou 3 referências. 3 com participação, 1 com humor, 1 com transformação.");
+    expect(selectionSentence(selectionStats([]), t("en"), "en")).toBe("No references selected yet.");
+    expect(selectionSentence(selectionStats([]), t("pt"), "pt")).toBe("Nenhuma referência selecionada ainda.");
   });
   it("renders the output markdown with and without analysis", () => {
     const project = { id: "p", name: "Campanha X", brief: "Lançar app", analysis: {}, analyzedAt: null } as unknown as Project;

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Bookmark, Compass, Folder, FolderKanban, Hash, Inbox, LayoutDashboard, LayoutGrid, LineChart, Network, Search, Settings, Sparkles, WandSparkles } from "lucide-react";
+import { Bookmark, Compass, Folder, FolderKanban, Inbox, LayoutDashboard, LayoutGrid, LineChart, Network, Search, Settings, Sparkles, WandSparkles } from "lucide-react";
 import { NavLink } from "./nav-link";
-import { listCollections, statusCounts, facetCounts } from "@/server/references";
-import { SUBJECTS } from "@/server/taxonomy";
+import { areaCounts, listCollections, statusCounts } from "@/server/references";
+import { AREAS, TODO_AREAS } from "@/server/taxonomy";
+import { AREA_ICON } from "@/lib/emoji";
+import { Thing } from "@/components/thing";
 import { dict } from "@/server/lang";
-import { taxonomyLabel } from "@/lib/i18n";
 import { Emoji } from "@/components/emoji";
 import { AddButton } from "@/components/library-client";
 
@@ -17,16 +18,14 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 export async function Sidebar() {
-  const { lang, d } = await dict();
-  const [counts, collections, subjects] = await Promise.all([
+  const { d } = await dict();
+  const [counts, collections, areas] = await Promise.all([
     safe(statusCounts, {} as Record<string, number>),
     safe(listCollections, []),
-    safe(() => facetCounts("subjects", 40), []),
+    safe(areaCounts, {} as Record<string, { total: number; todo: number }>),
   ]);
   const inbox = (counts.queued ?? 0) + (counts.processing ?? 0) + (counts.failed ?? 0);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const subjectCount = new Map(subjects.map((s) => [s.value, s.count]));
-  const orderedSubjects = [...SUBJECTS].filter((s) => subjectCount.has(s)).sort((a, b) => (subjectCount.get(b) ?? 0) - (subjectCount.get(a) ?? 0));
 
   return (
     // The wide-screen navigation, with no header above it: Add (the screen's primary action) and
@@ -34,7 +33,7 @@ export async function Sidebar() {
     // live on the wrapper in the root layout; a phone uses the tab bar and Settings instead.
     <aside className="px-3 py-5">
       <AddButton className="mb-4 h-9 w-full text-[13px]" />
-      <nav className="space-y-0.5">
+      <nav aria-label={d.app.short} className="space-y-0.5">
         <NavLink href="/search" label={d.tabs.search} icon={<Search />} />
         <NavLink href="/" label={d.nav.all} count={total} icon={<LayoutGrid />} />
         <NavLink href="/inbox" label={d.nav.inbox} count={inbox} accent={inbox > 0} icon={<Inbox />} />
@@ -43,8 +42,23 @@ export async function Sidebar() {
       </nav>
 
       <div className="mt-6">
-        <span className="eyebrow mb-1 block px-2.5">{d.nav.brain}</span>
-        <nav className="space-y-0.5">
+        <h2 id="side-areas" className="eyebrow mb-1 block px-2.5">{d.home.categories}</h2>
+        <nav aria-labelledby="side-areas" className="space-y-0.5">
+          {AREAS.map((a) => (
+            <NavLink
+              key={a}
+              href={`/a/${a}`}
+              label={d.areas.names[a]}
+              count={TODO_AREAS.includes(a) ? areas[a]?.todo : areas[a]?.total}
+              icon={<Thing name={AREA_ICON[a]} className="h-5 w-5" />}
+            />
+          ))}
+        </nav>
+      </div>
+
+      <div className="mt-6">
+        <h2 id="side-brain" className="eyebrow mb-1 block px-2.5">{d.nav.brain}</h2>
+        <nav aria-labelledby="side-brain" className="space-y-0.5">
           <NavLink href="/think" label={d.nav.think} icon={<Sparkles />} />
           <NavLink href="/assist" label={d.nav.assistant} icon={<WandSparkles />} />
           <NavLink href="/moodboards" label={d.nav.moodboards} icon={<LayoutDashboard />} />
@@ -56,12 +70,12 @@ export async function Sidebar() {
 
       <div className="mt-6">
         <div className="mb-1 flex items-center justify-between px-2.5">
-          <span className="eyebrow">{d.nav.collections}</span>
+          <h2 id="side-collections" className="eyebrow">{d.nav.collections}</h2>
           <Link href="/collections" className="text-[13px] text-accent-ink hover:opacity-80">
             {d.nav.seeAll}
           </Link>
         </div>
-        <nav className="space-y-0.5">
+        <nav aria-labelledby="side-collections" className="space-y-0.5">
           {collections.slice(0, 12).map((c) => (
             <NavLink key={c.id} href={`/collections/${c.slug}`} label={c.name} count={c.count} icon={c.emoji ? <span className="text-[15px] leading-none"><Emoji char={c.emoji} /></span> : <Folder />} />
           ))}
@@ -69,19 +83,10 @@ export async function Sidebar() {
         </nav>
       </div>
 
-      <nav className="mt-6">
+      <nav aria-label={d.nav.settings} className="mt-6">
         <NavLink href="/settings" label={d.nav.settings} icon={<Settings />} />
       </nav>
 
-      <div className="mt-6">
-        <span className="eyebrow mb-1 block px-2.5">{d.nav.categories}</span>
-        <nav className="space-y-0.5">
-          {orderedSubjects.map((s) => (
-            <NavLink key={s} href={`/c/subject/${encodeURIComponent(s)}`} label={taxonomyLabel(lang, "subjects", s)} count={subjectCount.get(s)} icon={<Hash />} />
-          ))}
-          {!orderedSubjects.length && <p className="px-2.5 py-1 text-[13px] text-ink-3">{d.nav.categoriesAppear}</p>}
-        </nav>
-      </div>
     </aside>
   );
 }

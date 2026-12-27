@@ -45,6 +45,20 @@ export const UnderstandingSchema = z.object({
   strategicAttributes: z
     .array(z.string())
     .describe("3-6 strategic moves: e.g. 'turns audience into media', 'borrows an existing behavior', 'owns a cultural moment'"),
+  areas: z.array(z.string()).describe("From the provided AREA list only: the uses this reference serves for its owner. 1-3 items, the clearest first; empty only if none fits."),
+  place: z
+    .object({
+      name: z.string().describe("The place as named, e.g. 'Mocotó'."),
+      address: z.string().nullable().describe("Street address if the material gives it, else null."),
+      city: z.string().nullable().describe("City, e.g. 'São Paulo', if the material says or clearly shows it, else null."),
+      country: z.string().nullable().describe("Country, if known from the material, else null."),
+    })
+    .nullable()
+    .describe("Only when the reference is a real place one could go to (area 'places'): where it is. Never invent an address. null otherwise."),
+  todo: z
+    .string()
+    .nullable()
+    .describe("Only for a place or an AI idea: one short imperative line of what to do, e.g. 'Ir no almoço e pedir o baião de dois' or 'Testar o Veo com fotos antigas da família'. null otherwise."),
   subjects: z.array(z.string()).describe("From the provided SUBJECT list only. 1-4 items."),
   formats: z.array(z.string()).describe("From the provided FORMAT list only. 1-3 items."),
   brands: z.array(z.string()).describe("All brands mentioned or shown."),
@@ -67,8 +81,13 @@ export const UnderstandingSchema = z.object({
 });
 export type Understanding = z.infer<typeof UnderstandingSchema>;
 
-/** What an outside agent may post as an understanding: the same, with `sites` optional for older callers. */
-export const ProvidedUnderstandingSchema = UnderstandingSchema.extend({ sites: SitesSchema.default([]) });
+/** What an outside agent may post as an understanding: the same, with the newer fields optional for older callers. */
+export const ProvidedUnderstandingSchema = UnderstandingSchema.extend({
+  sites: SitesSchema.default([]),
+  areas: UnderstandingSchema.shape.areas.default([]),
+  place: UnderstandingSchema.shape.place.default(null),
+  todo: UnderstandingSchema.shape.todo.default(null),
+});
 
 export const WhyTheseSchema = z.object({
   headline: z.string().describe("One sentence answering the query with the pattern found."),

@@ -12,7 +12,7 @@ import { ProjectAnalysisSchema, type ProjectAnalysis } from "./ai/schemas";
 import { referenceDigest } from "./search/explain";
 import { isUuid, toPublic, type PublicReference } from "./references";
 import { recordEvent } from "./insights";
-import { t, type Dict, type Lang } from "@/lib/i18n";
+import { t, taxonomyLabel, type Dict, type Lang } from "@/lib/i18n";
 import { userId } from "./tenant";
 
 export async function listProjects() {
@@ -103,9 +103,10 @@ export function selectionStats(refs: PublicReference[]) {
   };
 }
 
-export function selectionSentence(stats: ReturnType<typeof selectionStats>, d: Dict): string {
+export function selectionSentence(stats: ReturnType<typeof selectionStats>, d: Dict, lang: Lang): string {
   if (!stats.total) return d.projects.selectionEmpty;
-  const top = stats.principles.slice(0, 3).map((p) => d.projects.selectionWith(p.count, p.value));
+  // The principle's label in the reader's language: the stored value is the English vocabulary.
+  const top = stats.principles.slice(0, 3).map((p) => d.projects.selectionWith(p.count, taxonomyLabel(lang, "principles", p.value).toLowerCase()));
   return d.projects.selection(stats.total, top.join(", "));
 }
 
@@ -114,7 +115,7 @@ export type StoredAnalysis = { analysis: ProjectAnalysis; stats: ReturnType<type
 export async function analyzeProject(project: Project, lang: Lang): Promise<StoredAnalysis> {
   const refs = await projectReferenceList(project.id);
   const stats = selectionStats(refs);
-  const sentence = selectionSentence(stats, t(lang));
+  const sentence = selectionSentence(stats, t(lang), lang);
   const full = refs.length ? await db.select(LIST_COLUMNS).from(references).where(and(inArray(references.id, refs.map((r) => r.id)), eq(references.userId, await userId()))) : [];
   const digest = full.map((r) => referenceDigest(r, { withId: true, long: false })).join("\n\n");
   const llm = getLLM();

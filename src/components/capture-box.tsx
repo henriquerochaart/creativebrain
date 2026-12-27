@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { BrainThink } from "./brain-think";
 import { useT } from "./lang-provider";
 
-export type Toast = { kind: "ok" | "err" | "dup"; text: string };
+/** A short answer after an action; `action` puts one button on it (Desfazer). */
+export type Toast = { kind: "ok" | "err" | "dup" | "done"; text: string; action?: { label: string; run: () => void } };
 
 /**
  * The single point of capture. Paste a link, drop a file, or write an idea. Enter. Done.
@@ -19,6 +20,7 @@ export type Toast = { kind: "ok" | "err" | "dup"; text: string };
 export function CaptureBox({
   collectionId,
   compact,
+  full,
   onDone,
   inputRef,
   autoFocus,
@@ -26,6 +28,8 @@ export function CaptureBox({
 }: {
   collectionId?: string;
   compact?: boolean;
+  /** The page's whole width, lined up with what is under it (Início), not a centred column. */
+  full?: boolean;
   onDone?: (toast: Toast) => void;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
   autoFocus?: boolean;
@@ -62,7 +66,8 @@ export function CaptureBox({
       const res = await captureText(input, collectionId);
       setValue("");
       setToast(res.duplicate ? { kind: "dup", text: d.capture.duplicate } : { kind: "ok", text: d.capture.captured });
-      router.refresh();
+      // The Add sheet refreshes when it closes; a second refresh racing it held the new card back.
+      if (!onDone) router.refresh();
     } catch (err) {
       setToast({ kind: "err", text: errorText(err) });
     } finally {
@@ -80,12 +85,12 @@ export function CaptureBox({
     else if (ok) setToast({ kind: "ok", text: d.capture.filesCaptured(ok) });
     else if (errors.length) setToast({ kind: "err", text: errors[0] });
     setBusy(false);
-    router.refresh();
+    if (!onDone) router.refresh();
   }
 
   return (
     <div
-      className={cn("relative", compact ? "" : "mx-auto max-w-3xl")}
+      className={cn("relative", compact || full ? "" : "mx-auto max-w-3xl")}
       onDragOver={(e) => {
         e.preventDefault();
         setDrag(true);
@@ -127,7 +132,7 @@ export function CaptureBox({
         <div className="flex items-center justify-between px-4 pb-3">
           <div className="flex items-center gap-1 text-[13px] text-ink-3">
             {!noUpload && (
-              <button type="button" onClick={() => fileRef.current?.click()} className="-ml-1 min-h-11 rounded-full px-3 font-medium text-accent-ink hover:bg-fill lg:min-h-8">
+              <button type="button" onClick={() => fileRef.current?.click()} className="-ml-1 min-h-11 rounded-full px-3 font-medium text-accent-ink hover:bg-fill desk:min-h-8">
                 {d.capture.upload}
               </button>
             )}
@@ -137,7 +142,7 @@ export function CaptureBox({
             type="button"
             onClick={() => void submitText()}
             disabled={busy || !value.trim()}
-            className="btn-filled h-11 px-4 text-[15px] lg:h-9"
+            className="btn-filled h-11 px-4 text-[15px] desk:h-9"
           >
             {busy ? "…" : d.capture.enter}
           </button>

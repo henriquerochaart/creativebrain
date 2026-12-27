@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Mouse-sized controls only where there is a mouse: a wide screen with a fine pointer. An iPad in
+   landscape is wide but touched, and keeps 44pt targets and 15px labels. */
+@custom-variant desk (@media (min-width: 64rem) and (pointer: fine));
 
 /*
  * Apple Human Interface Guidelines, on the web.
@@ -175,6 +178,10 @@ select:focus-visible {
   &:active { transform: scale(0.97); }
 }
 /* A row that scrolls sideways, edge to edge on a phone, with no scrollbar drawn. */
+/* Tailwind 4 leaves buttons with the arrow; a mouse should see the hand on anything it can press. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for] { cursor: pointer; }
+}
 @utility scroll-row {
   display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
   scrollbar-width: none;
@@ -194,9 +201,9 @@ select:focus-visible {
   column-count: 2;
 }
 @media (min-width: 640px) { .masonry { column-gap: 20px; } }
-@media (min-width: 1024px) { .masonry { column-count: 3; } }
-@media (min-width: 1400px) { .masonry { column-count: 4; } }
-@media (min-width: 1800px) { .masonry { column-count: 5; } }
+@media (min-width: 768px) { .masonry { column-count: min(3, var(--cols, 3)); } }
+@media (min-width: 1400px) { .masonry { column-count: min(4, var(--cols, 4)); } }
+@media (min-width: 1800px) { .masonry { column-count: min(5, var(--cols, 5)); } }
 .masonry > * {
   break-inside: avoid;
   margin-bottom: 24px;

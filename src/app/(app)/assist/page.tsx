@@ -1,5 +1,8 @@
 import { AssistMode } from "@/components/assist-mode";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
+
+export const generateMetadata = titled((d) => d.nav.assistant);
 
 export default async function AssistPage() {
   const { d } = await dict();

@@ -17,7 +17,7 @@ export function NewProject() {
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex w-full items-center gap-2 sm:w-auto"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!name.trim() || busy) return;
@@ -30,8 +30,8 @@ export function NewProject() {
         }
       }}
     >
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={d.projects.namePlaceholder} aria-label={d.projects.namePlaceholder} className="h-11 w-56 rounded-[10px] bg-fill px-3.5 text-[15px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent-ink/40 lg:h-10 lg:text-sm" />
-      <button type="submit" disabled={busy} className="btn-filled h-11 px-4 text-[15px] lg:h-10 lg:text-sm">
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={d.projects.namePlaceholder} aria-label={d.projects.namePlaceholder} className="h-11 min-w-0 flex-1 rounded-[10px] bg-fill px-3.5 sm:w-56 sm:flex-none text-[15px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent-ink/70 lg:h-10 lg:text-sm" />
+      <button type="submit" disabled={busy} className="btn-filled h-11 shrink-0 whitespace-nowrap px-4 text-[15px] desk:h-10 desk:text-sm">
         {d.projects.newProject}
       </button>
     </form>
@@ -53,6 +53,8 @@ export function ProjectBrief({ id, name, brief }: { id: string; name: string; br
   }
   return (
     <div className="space-y-2">
+      {/* The name is edited in place; the screen still needs a heading for a screen reader. */}
+      <h1 className="sr-only">{n || d.nav.projects}</h1>
       <input value={n} onChange={(e) => setN(e.target.value)} onBlur={() => void save()} aria-label={d.projects.namePlaceholder} className="large-title w-full rounded-[10px] bg-transparent outline-none focus-visible:bg-fill" />
       <textarea value={b} onChange={(e) => setB(e.target.value)} onBlur={() => void save()} rows={2} placeholder={d.projects.briefPlaceholder} aria-label={d.projects.briefPlaceholder} className="w-full resize-none rounded-[10px] bg-transparent text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus-visible:bg-fill" />
     </div>
@@ -93,7 +95,7 @@ export function ProjectPickerInline({ projectId, memberIds }: { projectId: strin
         className="flex items-center gap-2 rounded-[10px] bg-fill px-3.5 focus-within:ring-2 focus-within:ring-accent-ink/40"
       >
         <Search className="h-4 w-4 text-ink-3" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={d.projects.searchPlaceholder} aria-label={d.projects.searchPlaceholder} className="h-11 w-full rounded-[10px] bg-transparent text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent-ink/40 lg:h-10" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={d.projects.searchPlaceholder} aria-label={d.projects.searchPlaceholder} className="h-11 w-full rounded-[10px] bg-transparent text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent-ink/70 lg:h-10" />
         <button type="submit" disabled={busy} className="text-[13px] text-ink-2">
           {busy ? "…" : d.projects.search}
         </button>
@@ -128,7 +130,7 @@ export function RemoveFromProject({ projectId, referenceId }: { projectId: strin
         router.refresh();
       }}
       // Visible on touch screens and to the keyboard; only a pointer can hover to find it.
-      className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-paper/90 text-ink-2 backdrop-blur transition-opacity hover:text-ink focus-visible:opacity-100 lg:h-7 lg:w-7 lg:opacity-0 lg:group-hover:opacity-100"
+      className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-paper/90 text-ink-2 backdrop-blur transition-opacity hover:text-ink focus-visible:opacity-100 desk:h-7 lg:w-7 lg:opacity-0 lg:group-hover:opacity-100"
       title={d.projects.remove}
       aria-label={d.projects.remove}
     >
@@ -185,7 +187,7 @@ export function CopyOutput({ id }: { id: string }) {
         }
         setTimeout(() => setState("idle"), 2000);
       }}
-      className="btn-gray h-11 px-3.5 text-[15px] lg:h-9 lg:text-[13px]"
+      className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]"
     >
       <Copy className="h-3.5 w-3.5" /> {state === "done" ? d.projects.copied : state === "blocked" ? d.projects.clipboardBlocked : d.projects.copyOutput}
     </button>

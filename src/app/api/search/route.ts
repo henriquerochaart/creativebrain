@@ -6,7 +6,7 @@ import { toPublic } from "@/server/references";
 
 export const runtime = "nodejs";
 
-/** GET /api/search?q=&mode=hybrid|keyword|semantic|visual|conceptual&platform=&subject=&format=&principle=&tag=&brand=&collection= */
+/** GET /api/search?q=&mode=hybrid|keyword|semantic|visual|conceptual&platform=&subject=&format=&principle=&tag=&brand=&collection=&area=&done=1|0 */
 export const GET = withAuth(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
   const q = p.get("q") ?? "";
@@ -21,6 +21,8 @@ export const GET = withAuth(async (req: NextRequest) => {
       tag: p.get("tag") ?? undefined,
       brand: p.get("brand") ?? undefined,
       collectionId: p.get("collection") ?? undefined,
+      area: p.get("area") ?? undefined,
+      done: p.get("done") === "1" ? true : p.get("done") === "0" ? false : undefined,
     },
   });
   return Response.json({

@@ -31,6 +31,7 @@ export class MockLLM implements LLMProvider {
           creativePrinciples: ["Utility", "Simplicity"],
           emotionalAttributes: ["curiosity"],
           strategicAttributes: ["placeholder analysis"],
+          ...mockAreas(input.prompt, title),
           subjects: ["Design"],
           formats: platform === "youtube" || platform === "tiktok" || platform === "instagram" ? ["Social Post"] : ["Website"],
           brands: [],
@@ -172,3 +173,20 @@ function titleFromUrl(url: string | null): string | null {
     return null;
   }
 }
+
+/** Areas from words in the material, so a local library without a model still fills every area. */
+function mockAreas(prompt: string, title: string): Pick<Understanding, "areas" | "place" | "todo"> {
+  const text = prompt.toLowerCase();
+  const has = (re: RegExp) => re.test(text);
+  if (has(/restaurante|restaurant|\bbar\b|café|cafe|hotel|museu|museum|galeria|gallery|viagem|travel|rooftop/))
+    return { areas: ["places"], place: { name: title.slice(0, 60), address: null, city: has(/rio de janeiro/) ? "Rio de Janeiro" : "São Paulo", country: "Brasil" }, todo: `Ir em ${title.slice(0, 40)}` };
+  if (has(/\bia\b|\bai\b|chatgpt|midjourney|veo|runway|prompt|claude|gemini/)) return { areas: ["ai"], place: null, todo: `Testar: ${title.slice(0, 60)}` };
+  const areas = [
+    has(/moda|fashion|look|desfile|vestido/) && "fashion",
+    has(/filme|film|cinema|trailer|série|series/) && "film",
+    has(/decor|interior|sala|móvel|poltrona|luminária/) && "decor",
+    has(/reels|creator|conteúdo|content|hook|tiktok/) && "content",
+  ].filter((a): a is string => Boolean(a));
+  return { areas: areas.length ? areas : ["design"], place: null, todo: null };
+}
+

@@ -83,6 +83,25 @@ export const CREATIVE_PRINCIPLES = [
 ] as const;
 export type CreativePrinciple = (typeof CREATIVE_PRINCIPLES)[number];
 
+/**
+ * The uses Henrique keeps the Brain for: the library's areas, shown first on Início. A reference
+ * can serve more than one (a hotel is a place and decor). Places and AI ideas are reminders: each
+ * can be marked done (visited, tested). The model picks them from these definitions.
+ */
+export const AREAS = ["places", "ai", "design", "fashion", "film", "decor", "content"] as const;
+export type Area = (typeof AREAS)[number];
+export const AREA_DEFINITIONS: Record<Area, string> = {
+  places: "a real place someone could go to: restaurant, bar, café, shop, hotel, museum, gallery, exhibition, park, neighbourhood, city, trip destination, venue",
+  ai: "something to do or test with AI: an AI tool, model, app, workflow, automation, prompt technique or tutorial to try",
+  design: "a visual reference: graphic design, branding, typography, illustration, interface, art direction, photography style, packaging, poster",
+  fashion: "clothes, looks, styling, accessories, fashion brands and shows, beauty",
+  film: "films, series, shorts, trailers, music videos, cinematography, directors, scenes, film craft in ads",
+  decor: "interiors, furniture, objects, lighting, plants, home decor, the architecture of a space",
+  content: "social media content: formats, creators, hooks, editing styles, posts and series to replicate",
+};
+/** Areas whose references are things to do; their screens split to do and done. */
+export const TODO_AREAS: readonly Area[] = ["places", "ai"];
+
 export const MEDIA_TYPES = ["video", "image", "website", "pdf", "text", "audio"] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 

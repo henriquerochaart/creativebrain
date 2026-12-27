@@ -8,7 +8,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ProvidedUnderstandingSchema } from "../server/ai/schemas";
-import { CREATIVE_PRINCIPLES, FORMATS, MEDIA_TYPES, PLATFORMS, SUBJECTS } from "../server/taxonomy";
+import { AREAS, AREA_DEFINITIONS, CREATIVE_PRINCIPLES, FORMATS, MEDIA_TYPES, PLATFORMS, SUBJECTS } from "../server/taxonomy";
 
 /** One call to the Brain's API: a path under the app root (`/api/…`) and an optional JSON body. */
 export type BrainCall = (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
@@ -39,6 +39,13 @@ export const AgentUnderstanding = ProvidedUnderstandingSchema.extend({
   subjects: z.array(z.string()).describe(`1-4 of: ${SUBJECTS.join(", ")}`),
   formats: z.array(z.string()).describe(`1-3 of: ${FORMATS.join(", ")}`),
   creativePrinciples: z.array(z.string()).describe(`2-5 of: ${CREATIVE_PRINCIPLES.join(", ")}`),
+  areas: z.array(z.string()).default([]).describe(`What the user keeps it for, 1-3 of: ${AREAS.map((a) => `${a} (${AREA_DEFINITIONS[a]})`).join("; ")}`),
+  place: z
+    .object({ name: z.string(), address: z.string().nullable(), city: z.string().nullable(), country: z.string().nullable() })
+    .nullable()
+    .default(null)
+    .describe("The real place it is about, when it is one someone could visit (a restaurant, a museum, a shop, a city); else null. Only what the material says."),
+  todo: z.string().nullable().default(null).describe("For a place or something to try with AI: the next thing to do, one short imperative line in the material's language ('Ir no almoço de sábado'); else null."),
 }).describe("Your own reading of the material, after watching it whole: frames, audio and caption. Every field is required; use null or [] where there is nothing.");
 
 type Pending = { id: string; url: string | null; platform: string; mediaType: string; title: string | null; why: "failed" | "not_watched" | "offline"; error: string | null; caption: string | null };
@@ -102,7 +109,7 @@ export function registerBrainTools(server: McpServer, call: BrainCall, root: str
   server.registerTool(
     "brain_vocabulary",
     {
-      description: "The Brain's controlled vocabularies: subjects, formats, creative principles, media types and platforms. Categorize with these values; the Brain keeps them in English.",
+      description: "The Brain's controlled vocabularies: subjects, formats, creative principles, media types, platforms and areas. Categorize with these values; the Brain keeps them in English.",
       inputSchema: {},
     },
     async () =>
@@ -113,6 +120,7 @@ export function registerBrainTools(server: McpServer, call: BrainCall, root: str
           `CREATIVE PRINCIPLES\n${CREATIVE_PRINCIPLES.join(", ")}`,
           `MEDIA TYPES\n${MEDIA_TYPES.join(", ")}`,
           `PLATFORMS\n${PLATFORMS.join(", ")}`,
+          `AREAS (what the user keeps it for)\n${AREAS.map((a) => `${a}: ${AREA_DEFINITIONS[a]}`).join("\n")}`,
         ].join("\n\n"),
       ),
   );
@@ -191,18 +199,69 @@ export function registerBrainTools(server: McpServer, call: BrainCall, root: str
         subject: z.string().optional(),
         format: z.string().optional(),
         principle: z.string().optional(),
+        area: z.enum(AREAS).optional().describe("Keep one area: places (to visit), ai (things to try with AI), design, fashion, film, decor, content."),
         limit: z.number().int().min(1).max(50).optional(),
       },
     },
     async (args) => {
       const p = new URLSearchParams({ q: args.query });
-      for (const k of ["mode", "platform", "subject", "format", "principle", "limit"] as const) {
+      for (const k of ["mode", "platform", "subject", "format", "principle", "area", "limit"] as const) {
         const v = args[k];
         if (v !== undefined) p.set(k, String(v));
       }
       const res = await json<{ hits: { reference: Ref; score: number }[]; degraded?: string }>(`/api/search?${p}`);
       const body = res.hits.map((h) => line(h.reference)).join("\n\n") || "No references found.";
       return text(`${res.degraded ? `(${res.degraded})\n\n` : ""}${body}`);
+    },
+  );
+
+  server.registerTool(
+    "list_area",
+    {
+      description:
+        "What the user keeps in one area, newest first. places and ai are reminder lists: done=false gives places still to visit and AI ideas still to try, done=true what is already done. Each line shows the place or the to-do when there is one.",
+      inputSchema: {
+        area: z.enum(AREAS),
+        done: z.boolean().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      },
+    },
+    async ({ area, done, limit }) => {
+      const p = new URLSearchParams({ area, limit: String(limit ?? 40) });
+      if (done !== undefined) p.set("done", done ? "1" : "0");
+      const res = await json<{ references: Ref[] }>(`/api/references?${p}`);
+      const body = res.references
+        .map((r) => {
+          const ai = (r as { ai?: { place?: { name: string; city: string | null } | null; todo?: string | null } }).ai;
+          const extra = [ai?.place ? `${ai.place.name}${ai.place.city ? `, ${ai.place.city}` : ""}` : null, ai?.todo ?? null, (r as { doneAt?: string | null }).doneAt ? "done" : null].filter(Boolean).join(" · ");
+          return extra ? `${line(r)}\n    ${extra}` : line(r);
+        })
+        .join("\n\n");
+      return text(body || "Nothing in this area yet.");
+    },
+  );
+
+  server.registerTool(
+    "mark_done",
+    {
+      description: "Tick off a reminder: a place visited or an AI idea tried (done=true), or put it back on the list (done=false).",
+      inputSchema: { id: z.string(), done: z.boolean() },
+    },
+    async ({ id, done }) => {
+      await json(`/api/references/${id}`, { method: "PATCH", body: { done } });
+      return text(done ? "Marked done." : "Back on the list.");
+    },
+  );
+
+  server.registerTool(
+    "set_areas",
+    {
+      description: "File a reference in the areas the user keeps it for (replaces its areas; an empty list takes it out of all). The choice outlives a new understanding.",
+      inputSchema: { id: z.string(), areas: z.array(z.enum(AREAS)).max(AREAS.length) },
+    },
+    async ({ id, areas }) => {
+      await json(`/api/references/${id}`, { method: "PATCH", body: { areas } });
+      return text(areas.length ? `Filed in ${areas.join(", ")}.` : "Taken out of every area.");
     },
   );
 

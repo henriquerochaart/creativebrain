@@ -20,7 +20,7 @@ import { ffmpegBinary } from "./binaries";
 import { readPdf, renderPdfFirstPage } from "./pdf";
 import { embedReference, toVectorLiteral } from "./embed";
 import { rebuildRelations } from "./relate";
-import { CREATIVE_PRINCIPLES, FORMATS, SUBJECTS, canonical, normalizeTag, type ProcessingStep } from "../taxonomy";
+import { AREAS, CREATIVE_PRINCIPLES, FORMATS, SUBJECTS, canonical, normalizeTag, type ProcessingStep } from "../taxonomy";
 import { sql } from "drizzle-orm";
 
 const MAX_INLINE_PDF_BYTES = 30 * 1024 * 1024;
@@ -272,6 +272,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
       tags: ai.tags ?? [],
       principles: ai.creativePrinciples ?? [],
       concepts: ai.concepts ?? [],
+      // The reader's own choice of areas outlives a new reading.
+      ...(metadata.areasByHand ? {} : { areas: areasOf(understanding) }),
       searchText,
       embeddingContent: vectors.content,
       embeddingVisual: vectors.visual,
@@ -323,6 +325,13 @@ function normalizeImageMime(mime: string): string {
   return ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(mime) ? mime : "image/jpeg";
 }
 
+/** The model's areas, mapped onto AREAS; a place it located is in `places` whatever it said. */
+export function areasOf(u: Pick<Understanding, "areas" | "place">): string[] {
+  const out = (u.areas ?? []).map((a) => canonical(AREAS, a) as string | null).filter((a): a is string => a !== null);
+  if (u.place?.name?.trim()) out.unshift("places");
+  return [...new Set(out)];
+}
+
 export function toReferenceAI(u: Understanding, model: string): ReferenceAI {
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
   return {
@@ -341,6 +350,8 @@ export function toReferenceAI(u: Understanding, model: string): ReferenceAI {
     brands: uniq(u.brands),
     people: uniq(u.people),
     audience: u.audience ?? undefined,
+    place: u.place?.name?.trim() ? { name: u.place.name.trim(), address: u.place.address?.trim() || null, city: u.place.city?.trim() || null, country: u.place.country?.trim() || null } : null,
+    todo: u.todo?.trim() || null,
     model,
     generatedAt: new Date().toISOString(),
   };
@@ -364,6 +375,8 @@ export function buildSearchText(input: { ai: ReferenceAI; content: ReferenceCont
     ai.strategicAttributes?.join(" "),
     ai.emotionalAttributes?.join(" "),
     ai.links?.map((l) => [l.name, l.host, l.title, l.note].filter(Boolean).join(" ")).join("\n"),
+    ai.place ? [ai.place.name, ai.place.address, ai.place.city, ai.place.country].filter(Boolean).join(" ") : null,
+    ai.todo,
     metadata.author,
     metadata.siteName,
     content.description,

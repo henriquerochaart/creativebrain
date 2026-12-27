@@ -77,7 +77,14 @@ export type ReferenceLink = {
   evidence: "spoken" | "on_screen" | "caption";
 };
 
+/** Where a place is, as the material says it. */
+export type ReferencePlace = { name: string; address: string | null; city: string | null; country: string | null };
+
 export type ReferenceAI = {
+  /** For a place: where it is. */
+  place?: ReferencePlace | null;
+  /** For a place or an AI idea: what to do, one line. */
+  todo?: string | null;
   summary?: string;
   whatItIs?: string;
   whyInteresting?: string;
@@ -124,6 +131,10 @@ export const references = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     principles: text("principles").array().notNull().default(sql`'{}'::text[]`),
     concepts: text("concepts").array().notNull().default(sql`'{}'::text[]`),
+    /** AREAS in taxonomy.ts. The model's, unless the reader chose them (`metadata.areasByHand`). */
+    areas: text("areas").array().notNull().default(sql`'{}'::text[]`),
+    /** A place visited, an AI idea tested: when it was marked done. Only the reader sets it. */
+    doneAt: timestamp("done_at", { withTimezone: true }),
     saved: boolean("saved").notNull().default(false),
     userNote: text("user_note"),
     // Four embeddings = four kinds of similarity (conceptual, visual, strategic, execution).
@@ -149,6 +160,7 @@ export const references = pgTable(
     index("references_subjects_idx").using("gin", t.subjects),
     index("references_formats_idx").using("gin", t.formats),
     index("references_principles_idx").using("gin", t.principles),
+    index("references_areas_idx").using("gin", t.areas),
     index("references_emb_content_idx").using("hnsw", t.embeddingContent.op("vector_cosine_ops")),
     index("references_emb_visual_idx").using("hnsw", t.embeddingVisual.op("vector_cosine_ops")),
     index("references_emb_strategic_idx").using("hnsw", t.embeddingStrategic.op("vector_cosine_ops")),

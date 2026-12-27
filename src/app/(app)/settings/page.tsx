@@ -18,6 +18,7 @@ import { ReprocessVideos } from "@/components/reprocess-videos";
 import { Thing } from "@/components/thing";
 import { DEFAULT_LANG } from "@/lib/i18n";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
 
 /** Renders the **bold** spans the settings strings use for the names of buttons and menus. */
 function Rich({ text }: { text: string }) {
@@ -42,8 +43,8 @@ function Group({ id, icon, title, aside, children }: { id?: string; icon: string
     <section id={id} className="scroll-mt-6 rounded-[22px] bg-paper-2 p-5">
       <div className="flex items-center gap-3">
         <Thing name={icon} className="h-10 w-10" />
-        <h2 className="headline flex-1">{title}</h2>
-        {aside}
+        <h2 className="headline min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{title}</h2>
+        {aside && <div className="shrink-0 whitespace-nowrap">{aside}</div>}
       </div>
       {children ? <div className="mt-4 text-[15px] leading-relaxed text-ink-2">{children}</div> : null}
     </section>
@@ -79,6 +80,8 @@ function Hub({ d, inbox, failed }: { d: Dict; inbox: number; failed: number }) {
  * a phone (Home Screen app, the Brain shortcut, Android, the desktop bookmarklet), connecting
  * agents over MCP, and maintenance.
  */
+export const generateMetadata = titled((d) => d.nav.settings);
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {
   const { lang, d } = await dict();
   const s = d.settings;
@@ -110,7 +113,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           title={user.email}
           aside={
             <form action={logout}>
-              <button type="submit" className="btn-gray h-11 px-4 text-[15px] text-danger lg:h-9">
+              <button type="submit" className="btn-gray h-11 shrink-0 whitespace-nowrap px-4 text-[15px] desk:h-9">
                 {d.auth.logout}
               </button>
             </form>

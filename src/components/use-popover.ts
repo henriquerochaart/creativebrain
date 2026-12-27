@@ -27,5 +27,12 @@ export function usePopover() {
       document.removeEventListener("pointerdown", onDown);
     };
   }, [open]);
-  return { open, setOpen, wrapper, trigger, toggle: () => setOpen((o) => !o) };
+  // Opens upward when the button sits low on the screen, so the menu is not cut off by the fold.
+  const [up, setUp] = useState(false);
+  const toggle = () =>
+    setOpen((o) => {
+      if (!o && trigger.current) setUp(trigger.current.getBoundingClientRect().bottom + 300 > window.innerHeight);
+      return !o;
+    });
+  return { open, setOpen, wrapper, trigger, toggle, up };
 }

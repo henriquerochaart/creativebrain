@@ -12,11 +12,14 @@ import { ReprocessButton } from "@/components/reference-actions";
 import { dict } from "@/server/lang";
 import { failureText } from "@/lib/failure";
 import { ReprocessStale } from "@/components/reprocess-stale";
+import { titled } from "@/server/page-title";
 
 // A bit past the pipeline routes' own maxDuration=300s. Past this, a reference still reading
 // "queued"/"processing" almost certainly isn't being worked on: the serverless function that was
 // understanding it got killed by the platform before its own try/catch could mark it failed.
 const STALE_MS = 6 * 60 * 1000;
+
+export const generateMetadata = titled((d) => d.nav.inbox);
 
 export default async function InboxPage() {
   await failStuck().catch(() => 0);

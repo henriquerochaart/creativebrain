@@ -38,9 +38,11 @@ export const maxDuration = 300;
 type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
 const ROUTES: [method: string, pattern: RegExp, handler: Handler][] = [
   ["GET", /^\/api\/search$/, search.GET],
+  ["GET", /^\/api\/references$/, references.GET],
   ["POST", /^\/api\/references$/, references.POST],
   ["GET", /^\/api\/references\/pending$/, pending.GET],
   ["GET", /^\/api\/references\/(?<id>[^/]+)$/, reference.GET],
+  ["PATCH", /^\/api\/references\/(?<id>[^/]+)$/, reference.PATCH],
   ["GET", /^\/api\/references\/(?<id>[^/]+)\/similar$/, similar.GET],
   ["POST", /^\/api\/references\/(?<id>[^/]+)\/understanding$/, understanding.POST],
   ["POST", /^\/api\/think$/, think.POST],

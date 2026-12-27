@@ -17,13 +17,13 @@ export function NavLink({ href, label, icon, count, accent }: { href: string; la
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[15px] transition-colors lg:min-h-8 lg:text-[13px]",
+        "flex min-h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[15px] transition-colors desk:min-h-8 desk:text-[13px]",
         active ? "bg-fill-2 font-semibold text-ink" : "text-ink hover:bg-fill",
       )}
     >
       {icon && <span className="grid w-5 shrink-0 place-items-center text-accent-ink [&_svg]:h-[18px] [&_svg]:w-[18px] lg:[&_svg]:h-4 lg:[&_svg]:w-4">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined && count > 0 && <span className={cn("shrink-0 tabular-nums", accent ? "font-semibold text-accent-ink" : "text-ink-3")}>{count}</span>}
+      {count !== undefined && count > 0 && <span className={cn("shrink-0 tabular-nums", accent ? "font-semibold text-accent-ink" : "text-ink-2")}>{count}</span>}
     </Link>
   );
 }

@@ -1,4 +1,4 @@
-import { CREATIVE_PRINCIPLES, FORMATS, SUBJECTS } from "../taxonomy";
+import { AREAS, AREA_DEFINITIONS, CREATIVE_PRINCIPLES, FORMATS, SUBJECTS } from "../taxonomy";
 import type { Lang } from "@/lib/i18n";
 
 /** One line, appended to every system prompt, so the model writes in the reader's language. */
@@ -18,7 +18,8 @@ Be specific and concrete. Never write generic marketing prose. Prefer nouns and 
 const VOCABULARIES = `Controlled vocabularies (use exact labels, in English, exactly as written):
 SUBJECTS: ${SUBJECTS.join(", ")}
 FORMATS: ${FORMATS.join(", ")}
-CREATIVE PRINCIPLES: ${CREATIVE_PRINCIPLES.join(", ")}`;
+CREATIVE PRINCIPLES: ${CREATIVE_PRINCIPLES.join(", ")}
+AREAS (what the owner keeps it for): ${AREAS.map((a) => `${a} = ${AREA_DEFINITIONS[a]}`).join("; ")}`;
 
 export type SynthesisContext = {
   platform: string;

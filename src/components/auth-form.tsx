@@ -10,7 +10,7 @@ import { BrainThink } from "./brain-think";
  * the accessible names; the only other text is an error, when there is one.
  */
 /** White on the pink card: a gray fill would read muddy on the tint. */
-const field = "h-12 w-full rounded-[12px] bg-surface px-4 text-[17px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent-ink/40";
+const field = "h-12 w-full rounded-[12px] bg-surface px-4 text-[17px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent-ink/70";
 
 export function AuthForm({ mode, next }: { mode: "login" | "register"; next: string }) {
   const d = useT();
@@ -26,8 +26,8 @@ export function AuthForm({ mode, next }: { mode: "login" | "register"; next: str
         name="password"
         type="password"
         autoComplete={mode === "login" ? "current-password" : "new-password"}
-        placeholder={d.auth.password}
-        aria-label={d.auth.password}
+        placeholder={mode === "register" ? d.auth.passwordNew : d.auth.password}
+        aria-label={mode === "register" ? d.auth.passwordNew : d.auth.password}
         className={field}
       />
       {state.error && (

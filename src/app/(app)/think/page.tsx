@@ -1,5 +1,8 @@
 import { ThinkMode } from "@/components/think-mode";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
+
+export const generateMetadata = titled((d) => d.nav.think);
 
 export default async function ThinkPage() {
   const { d } = await dict();

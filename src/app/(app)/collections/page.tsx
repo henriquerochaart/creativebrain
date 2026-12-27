@@ -6,8 +6,11 @@ import { AutoCollections } from "@/components/auto-collections";
 import { dict } from "@/server/lang";
 import { Emoji } from "@/components/emoji";
 import { Thing } from "@/components/thing";
+import { titled } from "@/server/page-title";
 
 const PROPOSE_AFTER = 6;
+
+export const generateMetadata = titled((d) => d.nav.collections);
 
 export default async function CollectionsPage() {
   const { d } = await dict();

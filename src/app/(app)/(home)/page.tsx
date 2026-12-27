@@ -9,11 +9,11 @@ import { BrainThink } from "@/components/brain-think";
 import { Emoji } from "@/components/emoji";
 import { Thing } from "@/components/thing";
 import { AddButton, AddCard } from "@/components/library-client";
-import { facetCounts, kindCounts, listCollections, listReferences, toPublic, type PublicReference } from "@/server/references";
-import { SUBJECTS } from "@/server/taxonomy";
+import { areaCounts, kindCounts, listCollections, listReferences, toPublic, type PublicReference } from "@/server/references";
+import { AreaTiles } from "@/components/area-tiles";
 import { dict } from "@/server/lang";
-import { platformLabel, taxonomyLabel, type Dict, type Lang } from "@/lib/i18n";
-import { PLATFORM_ICON, PLATFORM_ORDER, SUBJECT_ICON, TYPE_ICON, TYPE_ORDER } from "@/lib/emoji";
+import { platformLabel, type Dict, type Lang } from "@/lib/i18n";
+import { PLATFORM_ICON, PLATFORM_ORDER, TYPE_ICON, TYPE_ORDER } from "@/lib/emoji";
 import { displayTitle } from "@/lib/utils";
 import { Mascot } from "@/components/mascot";
 
@@ -37,19 +37,17 @@ const RECENT = 14;
  */
 export default async function Home() {
   const { lang, d } = await dict();
-  const [rows, kinds, subjects, collections] = await Promise.all([
+  const [rows, kinds, areas, collections] = await Promise.all([
     // Not behind safe(): an unreadable library shows the error screen, not an empty home.
     listReferences({ limit: 120 }),
     safe(kindCounts, { type: {}, platform: {} }),
-    safe(() => facetCounts("subjects", 40), []),
+    safe(areaCounts, {}),
     safe(listCollections, []),
   ]);
   const refs = rows.map(toPublic);
   const recent = refs.slice(0, RECENT);
   const earlier = refs.slice(RECENT);
   const processing = refs.some((r) => r.status === "queued" || r.status === "processing");
-  const subjectCount = new Map(subjects.map((s) => [s.value, s.count]));
-  const orderedSubjects = SUBJECTS.filter((s) => subjectCount.has(s)).sort((a, b) => (subjectCount.get(b) ?? 0) - (subjectCount.get(a) ?? 0));
   const chips = [
     ...TYPE_ORDER.filter((k) => kinds.type[k]).map((k) => ({ href: `/c/type/${k}`, icon: TYPE_ICON[k], label: d.home.kinds[k] ?? k })),
     ...PLATFORM_ORDER.filter((p) => kinds.platform[p]).map((p) => ({ href: `/c/platform/${p}`, icon: PLATFORM_ICON[p], label: platformLabel(lang, p) })),
@@ -70,6 +68,8 @@ export default async function Home() {
           <p className="max-w-sm text-[17px] leading-[22px] text-ink">{d.home.emptyTitle}</p>
           <AddButton className="mt-1" />
         </div>
+        {/* The areas show from the first visit, so a newcomer sees Brain also keeps places and ideas to try. */}
+        <AreaTiles counts={areas} d={d} />
       </div>
     );
   }
@@ -82,26 +82,12 @@ export default async function Home() {
       {/* On a wide screen the field stays right here, where files can be dropped. A phone adds through the tab bar's +. */}
       <section className="hidden lg:block">
         <Suspense>
-          <CaptureBox />
+          <CaptureBox full />
         </Suspense>
       </section>
 
-      {chips.length > 0 && (
-        <nav className={`${row} gap-2`} aria-label={d.home.categories}>
-          {chips.map((c) => (
-            <Link key={c.href} href={c.href} className="chip pl-2.5">
-              <Thing name={c.icon} className="h-7 w-7" />
-              {c.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      <Link href="/settings#instalar" className="flex min-h-16 items-center gap-3 rounded-[20px] bg-paper-2 px-4 py-2.5 transition-colors hover:bg-fill">
-        <Thing name="smartphone" className="h-10 w-10" />
-        <span className="flex-1 text-[17px] font-semibold leading-[22px]">{d.home.importBanner}</span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" />
-      </Link>
+      {/* What the library is kept for, first: places to go, AI ideas to try, and the five visual areas. */}
+      <AreaTiles counts={areas} d={d} />
 
       <section>
         <h2 className="title-2">
@@ -110,7 +96,7 @@ export default async function Home() {
             <ChevronRight className="h-6 w-6 text-ink-3" strokeWidth={2.5} />
           </Link>
         </h2>
-        <div className={`${row} mt-3 gap-3`}>
+        <div key={recent[0]?.id} className={`${row} mt-3 gap-3`}>
           {recent.map((r) => (
             <RecentCard key={r.id} reference={r} lang={lang} d={d} />
           ))}
@@ -120,20 +106,25 @@ export default async function Home() {
         </div>
       </section>
 
-      {orderedSubjects.length > 0 && (
-        <section>
-          <h2 className="title-2">{d.home.categories}</h2>
-          <div className={`${row} mt-3 gap-1`}>
-            {orderedSubjects.map((s) => (
-              <Link key={s} href={`/c/subject/${encodeURIComponent(s)}`} className="group flex w-[88px] flex-col items-center gap-2 text-center">
-                <span className="grid h-[76px] w-[76px] place-items-center rounded-full bg-paper-2 transition-transform duration-150 group-hover:scale-[1.04] group-active:scale-95">
-                  <Thing name={SUBJECT_ICON[s] ?? "ai-sparkle"} className="h-12 w-12" />
-                </span>
-                <span className="line-clamp-2 text-[13px] leading-4 text-ink-2">{taxonomyLabel(lang, "subjects", s)}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {/* Kinds and platforms, after what was saved last: a filter, not the first thing to see. */}
+      {chips.length > 0 && (
+        <nav className={`${row} gap-2`} aria-label={d.home.kindsLabel}>
+          {chips.map((c) => (
+            <Link key={c.href} href={c.href} className="chip pl-2.5">
+              <Thing name={c.icon} className="h-7 w-7" />
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {/* Saving from other apps, while the library is young; later the Add sheet's tile is enough. */}
+      {rows.length < 12 && (
+        <Link href="/settings#instalar" className="flex min-h-16 items-center gap-3 rounded-[20px] bg-paper-2 px-4 py-2.5 transition-colors hover:bg-fill">
+          <Thing name="smartphone" className="h-10 w-10" />
+          <span className="flex-1 text-[17px] font-semibold leading-[22px]">{d.home.importBanner}</span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" />
+        </Link>
       )}
 
       <section>

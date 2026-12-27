@@ -4,7 +4,7 @@ import { errorText } from "@/lib/api";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { CaptureBox, type Toast } from "./capture-box";
 import { BrainThink } from "./brain-think";
 import { useT } from "./lang-provider";
@@ -31,21 +31,32 @@ export function useAdd(): AddState {
 export function AddProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
-  const open = useCallback(() => setOpen(true), []);
-  const close = useCallback(() => setOpen(false), []);
+  // Focus goes back where it was (the + or Adicionar) when the sheet closes.
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => {
+    setOpen(false);
+    const back = opener.current;
+    opener.current = null;
+    if (back) requestAnimationFrame(() => back.isConnected && back.focus({ preventScroll: true }));
+  }, []);
   const notify = useCallback((next: Toast) => setToast(next), []);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
+    const timer = setTimeout(() => setToast(null), toast.action ? 6000 : 4000);
     return () => clearTimeout(timer);
   }, [toast]);
 
   return (
     <AddContext.Provider value={{ open, close, notify }}>
-      {children}
+      {/* While the sheet is up, the screen behind it cannot be reached (keyboard, screen reader). */}
+      <div inert={isOpen}>{children}</div>
       {isOpen && <AddSheet onClose={close} notify={notify} />}
-      {toast && <GlobalToast toast={toast} />}
+      {toast && <GlobalToast toast={toast} onDismiss={() => setToast(null)} />}
     </AddContext.Provider>
   );
 }
@@ -73,6 +84,7 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const openedOn = useRef(pathname);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   // Escape closes, the page behind stops scrolling, and on a wide screen the field takes focus.
   // Not on a phone: the keyboard would rise over the tiles before anyone chose one.
@@ -82,6 +94,7 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     if (window.matchMedia("(min-width: 1024px)").matches) ideaRef.current?.focus();
+    else sheetRef.current?.focus();
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
@@ -137,7 +150,7 @@ function AddSheet({ onClose, notify }: { onClose: () => void; notify: (toast: To
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:p-6" role="dialog" aria-modal="true" aria-labelledby="add-title">
       <div className="fade-in absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div className="sheet-up relative max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-paper px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl lg:max-w-xl lg:rounded-[28px] lg:px-7 lg:pb-7 lg:pt-6">
+      <div ref={sheetRef} tabIndex={-1} className="sheet-up relative max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-paper px-5 outline-none ring-1 ring-line/60 dark:ring-line pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl lg:max-w-xl lg:rounded-[28px] lg:px-7 lg:pb-7 lg:pt-6">
         {/* The grabber: says "this is a sheet" on a phone. */}
         <div className="mx-auto mb-4 h-[5px] w-9 rounded-full bg-fill-2 lg:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-4">
@@ -195,21 +208,35 @@ function Tile({ icon, title, onClick, href }: { icon: string; title: string; onC
   );
 }
 
-function GlobalToast({ toast }: { toast: Toast }) {
+function GlobalToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex justify-center px-4 lg:bottom-8">
       <div
         className={cn(
           "fade-in flex max-w-md items-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-medium shadow-lg",
-          toast.kind === "ok" && "bg-ink text-paper",
+          (toast.kind === "ok" || toast.kind === "done") && "bg-ink text-paper",
           toast.kind === "dup" && "material text-ink",
           toast.kind === "err" && "bg-danger text-white",
+          toast.action && "pointer-events-auto py-1.5 pr-1.5",
         )}
       >
         {toast.kind === "ok" && <BrainThink className="h-6 w-6" />}
+        {toast.kind === "done" && <Check className="h-5 w-5" strokeWidth={3} aria-hidden />}
         {toast.kind === "dup" && <Mascot pose="surpreso" className="h-6 w-6" />}
         {toast.kind === "err" && <Mascot pose="desconfiado" className="h-6 w-6" />}
         {toast.text}
+        {toast.action && (
+          <button
+            type="button"
+            onClick={() => {
+              toast.action?.run();
+              onDismiss();
+            }}
+            className="ml-1.5 h-9 rounded-full bg-paper px-3.5 text-[14px] font-semibold text-ink"
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -3,9 +3,14 @@ import { Suspense } from "react";
 import { collectionReferences, getCollection, toPublic } from "@/server/references";
 import { ReferenceGrid } from "@/components/reference-grid";
 import { CaptureBox } from "@/components/capture-box";
-import { DeleteCollection } from "@/components/collection-actions";
+import { CollectionTitle } from "@/components/collection-actions";
 import { dict } from "@/server/lang";
-import { Emoji } from "@/components/emoji";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { d } = await dict();
+  const col = await getCollection((await params).slug);
+  return { title: col?.name ?? d.nav.collections };
+}
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { lang, d } = await dict();
@@ -15,16 +20,9 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const refs = await collectionReferences(col.id);
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">{col.auto ? d.collections.auto : d.collections.one}</p>
-          <h1 className="large-title mt-1">
-            {col.emoji ? <Emoji char={col.emoji} className="mr-2" /> : null}
-            {col.name}
-          </h1>
-          {col.description && <p className="mt-1 text-sm text-ink-2">{col.description}</p>}
-        </div>
-        <DeleteCollection id={col.id} />
+      <header>
+        <CollectionTitle id={col.id} name={col.name} emoji={col.emoji} auto={col.auto} />
+        {col.description && <p className="mt-1 text-sm text-ink-2">{col.description}</p>}
       </header>
       <Suspense>
         <CaptureBox collectionId={col.id} compact />

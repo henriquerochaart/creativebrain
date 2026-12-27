@@ -3,6 +3,9 @@ import { listBoards } from "@/server/creative";
 import { MoodboardGenerator } from "@/components/moodboard-generator";
 import { timeAgo, localeOf } from "@/lib/utils";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
+
+export const generateMetadata = titled((d) => d.nav.moodboards);
 
 export default async function MoodboardsPage() {
   const { lang, d } = await dict();
@@ -19,7 +22,7 @@ export default async function MoodboardsPage() {
         <ul className="divide-y divide-line overflow-hidden rounded-[14px] bg-paper-2">
           {boards.map((b) => (
             <li key={b.id}>
-              <Link href={`/moodboards/${b.id}`} className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-paper-2">
+              <Link href={`/moodboards/${b.id}`} className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-fill">
                 <div className="min-w-0">
                   <p className="truncate text-lg font-medium">{b.title}</p>
                   <p className="truncate text-[13px] text-ink-2">{b.brief}</p>

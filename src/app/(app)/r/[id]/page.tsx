@@ -11,7 +11,9 @@ import { AskReference } from "@/components/ask-reference";
 import { LiveRefresh } from "@/components/live-refresh";
 import { CollectionPicker, DeleteButton, ReprocessButton, SaveToggle } from "@/components/reference-actions";
 import { displayTitle, formatDuration, localeOf, yearOf } from "@/lib/utils";
-import { SIMILARITY_KINDS } from "@/server/taxonomy";
+import { AREAS, SIMILARITY_KINDS, TODO_AREAS } from "@/server/taxonomy";
+import { AreaPicker, DoneButton } from "@/components/area-controls";
+import { MapPin } from "lucide-react";
 import { recordEvent } from "@/server/insights";
 import { BackButton } from "@/components/back-button";
 import { projectsOfReference, recentProjectsList } from "@/server/projects";
@@ -22,6 +24,12 @@ import { platformLabel, taxonomyLabel } from "@/lib/i18n";
 import { Thing } from "@/components/thing";
 import { failureText } from "@/lib/failure";
 import type { ReferenceLink } from "@/server/db/schema";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { d } = await dict();
+  const ref = await getReference((await params).id);
+  return { title: ref ? displayTitle(ref.title, d.card.untitled) : d.card.untitled };
+}
 
 export default async function ReferencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { lang, d } = await dict();
@@ -52,6 +60,15 @@ export default async function ReferencePage({ params, searchParams }: { params: 
   const ai = ref.ai;
   const v = ref.content.visualAnalysis;
   const warnings = (ref.metadata as { warnings?: string[] }).warnings ?? [];
+  // A reminder: the first of its areas that can be ticked off (a place, an AI idea).
+  const place = ai.place ?? null;
+  // In both reminder areas, the place wording only when there is a place.
+  const reminders = ref.areas.filter((a) => (TODO_AREAS as readonly string[]).includes(a));
+  const todoArea = reminders.length > 1 ? (place ? "places" : "ai") : (reminders[0] ?? null);
+  const mapsHref = place ? `https://maps.apple.com/?q=${encodeURIComponent([place.name, place.address, place.city, place.country].filter(Boolean).join(", "))}` : null;
+  // A place or an AI idea: the picture gives way to where it is and what to do, so the check and
+  // Abrir no Mapas show without scrolling a whole screen on a phone.
+  const hero = understood && (place || ai.todo) ? "max-h-[42vh] lg:max-h-[60vh] object-contain" : "max-h-[70vh] object-contain";
   const kindsById: Record<string, string[]> = Object.fromEntries(related.map((r) => [r.reference.id, r.kinds.map((k) => d.reference.kinds[k])]));
 
   return (
@@ -63,7 +80,7 @@ export default async function ReferencePage({ params, searchParams }: { params: 
         <BackButton label={d.reference.back} className="material absolute left-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full text-ink shadow-sm transition-transform active:scale-95" />
         {videoHref ? (
           <a href={videoHref} target="_blank" rel="noreferrer" aria-label={d.reference.openVideo} className="group relative block">
-            <Thumb decorative reference={pub} lang={lang} className="max-h-[70vh] object-contain" />
+            <Thumb decorative reference={pub} lang={lang} className={hero} />
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition-transform duration-300 group-hover:scale-110">
                 <Play className="ml-1 h-6 w-6 fill-current" />
@@ -73,9 +90,9 @@ export default async function ReferencePage({ params, searchParams }: { params: 
         ) : isPdf ? (
           <iframe src={mediaUrl!} title={ref.title ?? "PDF"} className="h-[70vh] w-full" />
         ) : ref.mediaType === "text" && !ref.thumbnailUrl ? (
-          <pre className="whitespace-pre-wrap p-8 font-sans text-base leading-relaxed">{ref.content.pageText}</pre>
+          <pre className="whitespace-pre-wrap px-8 pb-8 pt-16 font-sans text-base leading-relaxed">{ref.content.pageText}</pre>
         ) : (
-          <Thumb decorative reference={pub} lang={lang} className="max-h-[70vh] object-contain" />
+          <Thumb decorative reference={pub} lang={lang} className={hero} />
         )}
       </div>
 
@@ -108,10 +125,34 @@ export default async function ReferencePage({ params, searchParams }: { params: 
             <Badge key={s} href={`/c/subject/${encodeURIComponent(s)}`} tone="outline">{taxonomyLabel(lang, "subjects", s)}</Badge>
           ))}
         </div>
+        {/* A place or an AI idea is a reminder: where it is, what to do, and the check. */}
+        {/* Filed in Lugares or Ideias com IA by hand counts too: the check is what makes it a reminder. */}
+        {((understood && (place || ai.todo)) || todoArea) && (
+          <div className="mt-5 rounded-[20px] bg-paper-2 p-4">
+            {place && (
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[17px] font-semibold leading-[22px]">{place.name}</p>
+                  {(place.address || place.city) && <p className="text-[15px] leading-5 text-ink-2">{[place.address, place.city, place.country].filter(Boolean).join(", ")}</p>}
+                </div>
+              </div>
+            )}
+            {ai.todo && <p className={place ? "mt-3 text-[17px] leading-[22px]" : "text-[17px] leading-[22px]"}>{ai.todo}</p>}
+            <div className={place || ai.todo ? "mt-3 flex flex-wrap gap-2" : "flex flex-wrap gap-2"}>
+              {todoArea && <DoneButton id={ref.id} done={ref.doneAt !== null} area={todoArea} />}
+              {mapsHref && (
+                <a href={mapsHref} target="_blank" rel="noreferrer" className="btn-gray h-11 px-3.5 text-[15px] desk:h-9 desk:text-[13px]">
+                  <MapPin className="h-4 w-4" /> {d.areas.openMaps}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
         {/* The actions, as a row of pills under the title: what you do with a saved thing. */}
         <div className="mt-5 flex flex-wrap items-center gap-2">
           {ref.canonicalUrl && (
-            <a href={ref.canonicalUrl} target="_blank" rel="noreferrer" className="btn-filled h-11 px-4 text-[15px] lg:h-9 lg:text-[13px]">
+            <a href={ref.canonicalUrl} target="_blank" rel="noreferrer" className="btn-filled h-11 px-4 text-[15px] desk:h-9 desk:text-[13px]">
               <ExternalLink className="h-4 w-4" /> {d.reference.original}
             </a>
           )}
@@ -120,6 +161,10 @@ export default async function ReferencePage({ params, searchParams }: { params: 
           <ProjectPicker referenceId={ref.id} projects={openProjects} member={inProjects} />
           <ReprocessButton id={ref.id} />
           <DeleteButton id={ref.id} />
+        </div>
+        <div className="mt-5">
+          <h2 className="eyebrow mb-2">{d.areas.edit}</h2>
+          <AreaPicker id={ref.id} areas={ref.areas} all={AREAS} />
         </div>
         {ref.status === "failed" && (
           <div role="alert" className="mt-4 rounded-2xl bg-danger/10 p-4 text-sm text-danger">
@@ -157,7 +202,7 @@ export default async function ReferencePage({ params, searchParams }: { params: 
                 </div>
               </Section>
             ) : null}
-            {(ai.strategicAttributes?.length || ai.emotionalAttributes?.length) && (
+            {ai.strategicAttributes?.length || ai.emotionalAttributes?.length ? (
               <div className="grid gap-6 sm:grid-cols-2">
                 {ai.strategicAttributes?.length ? (
                   <Section title={d.reference.strategic}>
@@ -170,7 +215,7 @@ export default async function ReferencePage({ params, searchParams }: { params: 
                   </Section>
                 ) : null}
               </div>
-            )}
+            ) : null}
             {v && (
               <Section title={ref.mediaType === "video" ? d.reference.videoUnderstanding : d.reference.visualAnalysis}>
                 <p className="text-sm text-ink-2">{v.description}</p>
@@ -216,13 +261,15 @@ export default async function ReferencePage({ params, searchParams }: { params: 
           </div>
 
           <aside className="space-y-8">
-            <Section title={d.reference.tags}>
-              <div className="flex flex-wrap gap-1.5">
-                {ref.tags.map((tg) => (
-                  <Badge key={tg} href={`/c/tag/${encodeURIComponent(tg)}`}>#{tg}</Badge>
-                ))}
-              </div>
-            </Section>
+            {ref.tags.length > 0 && (
+              <Section title={d.reference.tags}>
+                <div className="flex flex-wrap gap-1.5">
+                  {ref.tags.map((tg) => (
+                    <Badge key={tg} href={`/c/tag/${encodeURIComponent(tg)}`}>#{tg}</Badge>
+                  ))}
+                </div>
+              </Section>
+            )}
             {ref.concepts.length > 0 && (
               <Section title={d.reference.concepts}>
                 <p className="text-[13px] leading-relaxed text-ink">{ref.concepts.join(" · ")}</p>
@@ -233,22 +280,19 @@ export default async function ReferencePage({ params, searchParams }: { params: 
                 <p className="text-[13px] text-ink-2">{[...(ai.brands ?? []), ...(ai.people ?? [])].join(" · ")}</p>
               </Section>
             ) : null}
-            {byKind && (
+            {/* Only the kinds that found something: an empty kind is no information. */}
+            {byKind && SIMILARITY_KINDS.some((k) => byKind[k].length) && (
               <Section title={d.reference.similarity}>
                 <dl className="space-y-3 text-[13px]">
-                  {SIMILARITY_KINDS.map((k) => (
+                  {SIMILARITY_KINDS.filter((k) => byKind[k].length).map((k) => (
                     <div key={k}>
                       <dt className="eyebrow mb-1">{d.reference.kinds[k]}</dt>
                       <dd className="space-y-0.5">
-                        {byKind[k].length ? (
-                          byKind[k].slice(0, 3).map((s) => (
-                            <Link key={s.reference.id} href={`/r/${s.reference.id}`} className="block truncate text-ink-2 hover:text-ink">
-                              <span className="font-mono text-[11px] text-ink-3">{Math.round(s.score * 100)}%</span> {s.reference.title}
-                            </Link>
-                          ))
-                        ) : (
-                          <span className="text-ink-3">—</span>
-                        )}
+                        {byKind[k].slice(0, 3).map((s) => (
+                          <Link key={s.reference.id} href={`/r/${s.reference.id}`} className="block truncate text-ink-2 hover:text-ink">
+                            <span className="font-mono text-[11px] text-ink-3">{Math.round(s.score * 100)}%</span> {s.reference.title}
+                          </Link>
+                        ))}
                       </dd>
                     </div>
                   ))}

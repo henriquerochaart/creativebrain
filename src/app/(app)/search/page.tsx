@@ -6,8 +6,11 @@ import { WhyThese } from "@/components/why-these";
 import { SearchField } from "@/components/search-field";
 import { cn } from "@/lib/utils";
 import { dict } from "@/server/lang";
+import { titled } from "@/server/page-title";
 
 const MODES: SearchMode[] = ["hybrid", "keyword", "semantic", "conceptual", "visual"];
+
+export const generateMetadata = titled((d) => d.tabs.search);
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { lang, d } = await dict();
@@ -27,13 +30,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </div>
         {result && (
           <>
-            <p className="mt-3 text-sm text-ink-2">
-              {d.search.references(result.total)}
-              {result.degraded ? ` · ${result.degraded}` : ""}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1">
+            {/* No "0 referências" over the empty state, which already says nothing was found. */}
+            {(result.total > 0 || result.degraded) && (
+              <p className="mt-3 text-sm text-ink-2">
+                {result.total > 0 ? d.search.references(result.total) : null}
+                {result.degraded ? `${result.total > 0 ? " · " : ""}${result.degraded}` : ""}
+              </p>
+            )}
+            {/* One sideways row on a phone, as Início's rows: five 44 pt pills would wrap into two. */}
+            <div data-no-pull className="scroll-row -mx-4 mt-3 gap-1 scroll-px-4 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
               {MODES.map((m) => (
-                <Link key={m} href={`/search?q=${encodeURIComponent(q)}&mode=${m}`} title={d.search.modes[m].hint} className={cn("rounded-full px-3 py-1 text-[13px]", mode === m ? "bg-accent font-medium text-on-accent" : "text-ink-2 hover:bg-fill")}>
+                <Link key={m} href={`/search?q=${encodeURIComponent(q)}&mode=${m}`} title={d.search.modes[m].hint} className={cn("inline-flex h-11 items-center rounded-full px-3.5 text-[15px] desk:h-7 desk:px-3 desk:text-[13px]", mode === m ? "bg-accent font-medium text-on-accent" : "text-ink-2 hover:bg-fill")}>
                   {d.search.modes[m].label}
                 </Link>
               ))}
@@ -41,8 +48,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </>
         )}
       </header>
-      {q && refs.length > 0 && <WhyThese query={q} ids={refs.slice(0, 12).map((r) => r.id)} titles={titles} />}
       <ReferenceGrid references={refs} lang={lang} kindsById={sourcesById} empty={q ? d.search.emptyNoMatch : d.search.emptyType} mascot={q ? "surpreso" : "pensando"} />
+      {/* The explanation follows the results: it is about them, and above a short list it pushed them off a phone screen. */}
+      {q && refs.length > 1 && <WhyThese query={q} ids={refs.slice(0, 12).map((r) => r.id)} titles={titles} />}
     </div>
   );
 }
