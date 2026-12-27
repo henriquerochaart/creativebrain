@@ -72,7 +72,13 @@ export type CheckBudget = {
   mayReinterpret: "yes" | "time" | "cap";
 };
 
-export type CheckResult = { outcome: HealthOutcome; note: string | null; reinterpreted: boolean } | { outcome: "later" };
+/** "later": not checked, still due. `stop`: the model is out of quota or overloaded, so is every check after it today. */
+export type CheckResult = { outcome: HealthOutcome; note: string | null; reinterpreted: boolean } | { outcome: "later"; stop?: string };
+
+/** A model error that says "not now" (quota, overload) rather than anything about the video. */
+export function modelUnavailable(error: string | null | undefined): boolean {
+  return /RESOURCE_EXHAUSTED|"code":\s*(429|503)|\bUNAVAILABLE\b|high demand|exceeded your current quota|rate limit/i.test(error ?? "");
+}
 
 /** Checks one video and repairs what can be repaired. Works on the row's own account. */
 export async function checkVideo(ref: Reference, budget: CheckBudget): Promise<CheckResult> {
@@ -170,11 +176,12 @@ async function reinterpret(ref: Reference, state: VideoState, lost: { media: boo
   if (Object.keys(clear).length) await db.update(references).set(clear).where(eq(references.id, ref.id));
 
   const after = await processReference(ref.id);
+  const unavailable = after.status !== "understood" && modelUnavailable(after.error);
   // Watched: the model saw frames or heard the audio, whether or not storage kept the file.
   const seen = (after.metadata as { frames?: number }).frames ?? 0;
   const watched = after.status === "understood" && (seen > 0 || Boolean(after.content.transcript));
   if (after.status === "understood" && (watched || !safe)) return { outcome: "reinterpreted", note: null, reinterpreted: true };
-  if (!safe) return { outcome: "failed", note: (after.error ?? "Not understood").slice(0, 300), reinterpreted: true };
+  if (!safe) return unavailable ? { outcome: "later", stop: (after.error ?? "").slice(0, 200) } : { outcome: "failed", note: (after.error ?? "Not understood").slice(0, 300), reinterpreted: true };
 
   // Roll back to the understanding it had. A picture the run got is kept (it is the post's current
   // one); a file it stored is not, so next week tries the whole video again rather than calling it
@@ -196,6 +203,8 @@ async function reinterpret(ref: Reference, state: VideoState, lost: { media: boo
     })
     .where(eq(references.id, ref.id));
   await rebuildRelations(ref.id).catch(() => null);
+  // Out of quota or overloaded: nothing was learnt about the video, so it stays due.
+  if (unavailable) return { outcome: "later", stop: (after.error ?? "").slice(0, 200) };
   // The run's own warnings say why (a refused download, a size limit); the rollback drops them from the row.
   const warnings = ((after.metadata as { warnings?: string[] }).warnings ?? []).filter((w) => !/^Storage unavailable/.test(w)).slice(0, 3);
   const why = after.status === "understood" ? `The video could not be watched again${warnings.length ? ` (${warnings.join(" · ")})` : ""}` : (after.error ?? "Not understood");
@@ -307,11 +316,15 @@ export type SweepOptions = {
   reinterpretLeft: number;
 };
 
-export type SweepResult = { checked: number; reinterpreted: number; outcomes: Partial<Record<HealthOutcome, number>>; more: boolean };
+/** `stopped`: "model" when Gemini (or another provider) was out of quota or overloaded. */
+export type SweepResult = { checked: number; reinterpreted: number; outcomes: Partial<Record<HealthOutcome, number>>; more: boolean; stopped?: "model" };
 
 /** One pass: checks due videos until the time budget runs out. `more` says whether some are left. */
-/** Videos checked at once in a pass: each can be a download, ffmpeg and a model call. */
-const CONCURRENCY = 3;
+/**
+ * Videos checked at once in a pass. One: Gemini's free tier allows 5 model requests a minute, and a
+ * video can take two (transcript and understanding).
+ */
+const CONCURRENCY = 1;
 
 export async function sweepVideos(opts: SweepOptions): Promise<SweepResult> {
   const start = Date.now();
@@ -336,8 +349,12 @@ export async function sweepVideos(opts: SweepOptions): Promise<SweepResult> {
     );
     let later = false;
     for (const [i, checked] of checks.entries()) {
-      // A full run must wait for a fresh pass with time to finish it.
+      // A full run must wait for a fresh pass with time to finish it; a model out of quota, for tomorrow.
       if (checked.outcome === "later") {
+        if (checked.stop) {
+          console.warn(`[health] model unavailable, stopping until the next run: ${checked.stop}`);
+          return { ...result, more: false, stopped: "model" };
+        }
         later = true;
         continue;
       }
@@ -351,13 +368,15 @@ export async function sweepVideos(opts: SweepOptions): Promise<SweepResult> {
   }
 }
 
-/** Model calls the checks spent in the last seven days, across every library. */
-export async function spentThisWeek(): Promise<number> {
+/** Pipeline runs the checks spent in the last `hours`, across every library. */
+export async function spentWithin(hours: number): Promise<number> {
   const rows = await db.execute<{ count: number }>(sql`
     SELECT count(*)::int AS count FROM "references"
-    WHERE metadata->'health'->>'spent' = 'true' AND (metadata->'health'->>'checkedAt')::timestamptz > now() - interval '7 days'`);
+    WHERE metadata->'health'->>'spent' = 'true' AND (metadata->'health'->>'checkedAt')::timestamptz > now() - make_interval(hours => ${hours})`);
   return rows.rows[0]?.count ?? 0;
 }
+
+export const spentThisWeek = () => spentWithin(24 * 7);
 
 export type HealthReport = {
   /** Every library, last check within the week, counted by outcome. */

@@ -50,3 +50,14 @@ describe("weekly video check: what to do with one video", () => {
     expect(planCheck({ ...upload, pictureOk: false })).toEqual({ do: "picture" });
   });
 });
+
+describe("model unavailable", () => {
+  it("reads quota and overload errors as 'not now', and nothing else", async () => {
+    const { modelUnavailable } = await import("@/server/health");
+    expect(modelUnavailable('{"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}')).toBe(true);
+    expect(modelUnavailable('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}')).toBe(true);
+    expect(modelUnavailable("Fetch failed: 404")).toBe(false);
+    expect(modelUnavailable('[{"code":"invalid_type","path":["visualAnalysis"]}]')).toBe(false);
+    expect(modelUnavailable(null)).toBe(false);
+  });
+});

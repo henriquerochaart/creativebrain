@@ -1,5 +1,5 @@
 import { NextRequest, after } from "next/server";
-import { healthReport, spentThisWeek, sweepVideos } from "@/server/health";
+import { healthReport, spentWithin, sweepVideos } from "@/server/health";
 import { authorizedUser } from "@/server/auth";
 import { ownerId } from "@/server/tenant";
 import { withBase } from "@/lib/base-path";
@@ -8,8 +8,13 @@ export const runtime = "nodejs";
 // A pass checks for ~200 s and starts a full pipeline run only in its first 90 s, so it ends inside this.
 export const maxDuration = 300;
 
-/** Model calls the routine may spend in any seven days, across every library. */
+/**
+ * Pipeline runs the routine may spend, across every library: in any seven days, and in any day. The
+ * daily share is small because on Gemini's free tier (20 requests a day) the routine would otherwise
+ * use up what the day's captures need; raise it once billing is on.
+ */
 const WEEKLY_REINTERPRET = Number(process.env.BRAIN_WEEKLY_REINTERPRET) || 60;
+const DAILY_REINTERPRET = Number(process.env.BRAIN_DAILY_REINTERPRET) || 3;
 const MAX_PASSES = 100;
 
 /**
@@ -30,7 +35,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const credentials = pick(req.headers, ["authorization", "cookie"]);
   after(async () => {
     // Counted from the records each pass, so daily runs share one weekly allowance.
-    const left = Math.max(0, WEEKLY_REINTERPRET - (await spentThisWeek()));
+    const left = Math.max(0, Math.min(WEEKLY_REINTERPRET - (await spentWithin(24 * 7)), DAILY_REINTERPRET - (await spentWithin(24))));
     const result = await sweepVideos({ budgetMs: 200_000, reinterpretWithinMs: 90_000, reinterpretLeft: left });
     console.log(`[health] pass ${pass}: ${JSON.stringify({ ...result, left: left - result.reinterpreted })}`);
     if (!result.more || result.checked === 0 || pass + 1 >= MAX_PASSES) return;

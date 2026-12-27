@@ -137,7 +137,7 @@ describe.skipIf(!url)("weekly video check (database)", () => {
     expect(asked).not.toContain("https://www.instagram.com/reel/OK/");
     expect(asked).not.toContain("https://www.youtube.com/watch?v=abc");
 
-    const h = async (id: string) => ((await get(id)).metadata as { health?: { outcome: string; note: string | null } }).health;
+    const h = async (id: string) => ((await get(id)).metadata as { health?: { outcome: string; note: string | null; spent?: boolean } }).health;
     expect((await h(healthy.id))?.outcome).toBe("healthy");
     expect((await h(yt.id))?.outcome).toBe("kept");
 
