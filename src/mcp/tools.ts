@@ -41,6 +41,10 @@ export const AgentUnderstanding = ProvidedUnderstandingSchema.extend({
   creativePrinciples: z.array(z.string()).describe(`2-5 of: ${CREATIVE_PRINCIPLES.join(", ")}`),
 }).describe("Your own reading of the material, after watching it whole: frames, audio and caption. Every field is required; use null or [] where there is nothing.");
 
+type Pending = { id: string; url: string | null; platform: string; mediaType: string; title: string | null; why: "failed" | "not_watched" | "offline"; error: string | null; caption: string | null };
+
+const TRANSCRIPT = z.string().max(100_000).optional().describe("What is said in the video, as you heard it. Kept as its transcript; with it the Brain does not transcribe.");
+
 function line(r: Ref): string {
   return [
     `[${r.id}] ${r.title ?? "Untitled"}${r.brand ? ` — ${r.brand}` : ""} (${r.sourcePlatform} · ${r.mediaType}${r.status && r.status !== "understood" ? ` · ${r.status}` : ""})`,
@@ -124,10 +128,11 @@ export function registerBrainTools(server: McpServer, call: BrainCall, root: str
         collections: z.array(z.string().min(1).max(120)).max(10).optional().describe("Collection names or ids."),
         understanding: AgentUnderstanding.optional(),
         model: z.string().max(80).optional().describe("Who wrote the understanding, e.g. 'muse'."),
+        transcript: TRANSCRIPT,
       },
     },
-    async ({ input, note, collections, understanding, model }) => {
-      const res = await json<{ reference: Ref; duplicate: boolean }>("/api/references", { method: "POST", body: { input, note, understanding, model } });
+    async ({ input, note, collections, understanding, model, transcript }) => {
+      const res = await json<{ reference: Ref; duplicate: boolean }>("/api/references", { method: "POST", body: { input, note, understanding, model, transcript } });
       const filed = collections?.length ? await file(res.reference.id, collections) : [];
       const head = res.duplicate ? "Already in the Brain (left as it was; use understand_reference to replace its understanding)" : understanding ? "Saved and understood" : "Saved; the Brain is understanding it";
       return text([`${head}: ${res.reference.id}`, line(res.reference), filed.length ? `Collections: ${filed.join(", ")}` : null].filter(Boolean).join("\n"));
@@ -137,12 +142,31 @@ export function registerBrainTools(server: McpServer, call: BrainCall, root: str
   server.registerTool(
     "understand_reference",
     {
-      description: "Replace the understanding of a reference already in the Brain with yours (re-categorize it). Every other step runs again: picture, embeddings, relations.",
-      inputSchema: { id: z.string(), understanding: AgentUnderstanding, model: z.string().max(80).optional() },
+      description: "Replace the understanding of a reference already in the Brain with yours (re-categorize it, or understand one from pending_references). Every other step runs again: picture, embeddings, relations.",
+      inputSchema: { id: z.string(), understanding: AgentUnderstanding, model: z.string().max(80).optional(), transcript: TRANSCRIPT },
     },
-    async ({ id, understanding, model }) => {
-      const res = await json<{ reference: Ref }>(`/api/references/${id}/understanding`, { method: "POST", body: { understanding, model } });
+    async ({ id, understanding, model, transcript }) => {
+      const res = await json<{ reference: Ref }>(`/api/references/${id}/understanding`, { method: "POST", body: { understanding, model, transcript } });
       return text(`Understood: ${res.reference.id}\n${line(res.reference)}`);
+    },
+  );
+
+  server.registerTool(
+    "pending_references",
+    {
+      description:
+        "References waiting for an understanding: failed, or videos the Brain never watched (it understood them from the caption, or the post went offline). Open each link, watch it, and answer with understand_reference. Skip any you cannot open: never write an understanding from the caption alone.",
+      inputSchema: { limit: z.number().int().min(1).max(100).optional() },
+    },
+    async ({ limit }) => {
+      const { references } = await json<{ references: Pending[] }>(`/api/references/pending${limit ? `?limit=${limit}` : ""}`);
+      if (!references.length) return text("Nothing waiting.");
+      const why = { failed: "failed", not_watched: "never watched", offline: "offline at the last check" };
+      return text(
+        references
+          .map((r) => [`${r.id} · ${r.platform} ${r.mediaType} · ${why[r.why]}`, r.url, r.title, r.error ? `Error: ${r.error}` : null, r.caption ? `Caption: ${r.caption}` : null].filter(Boolean).join("\n"))
+          .join("\n\n"),
+      );
     },
   );
 

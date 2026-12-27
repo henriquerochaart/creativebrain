@@ -394,7 +394,7 @@ const pt = {
     agentsKeyHint: "A chave age como você. Sair dos outros aparelhos troca a chave.",
     agentsMuse: "Para o Muse",
     agentsMusePrompt: (url: string, key: string) =>
-      `Conecte o meu Brain como servidor MCP remoto (HTTP): endereço ${url}, cabeçalho Authorization: Bearer ${key}. Quando eu te mandar um vídeo ou link, assista inteiro e salve com save_reference: passe o seu entendimento (as categorias saem de brain_vocabulary) e arquive na coleção que fizer sentido.`,
+      `Conecte o meu Brain como servidor MCP remoto (HTTP): endereço ${url}, cabeçalho Authorization: Bearer ${key}. Quando eu te mandar um vídeo ou link, assista inteiro e salve com save_reference: passe o seu entendimento (as categorias saem de brain_vocabulary) e a transcrição, e arquive na coleção que fizer sentido. Quando eu pedir os pendentes, assista cada um de pending_references e responda com understand_reference.`,
     agentsLocal: "MCP local (stdio)",
     maintenance: "Manutenção",
     credits: "Ícones 3D:",
@@ -808,7 +808,7 @@ const en: Dict = {
     agentsKeyHint: "The key acts as you. Signing out of other devices changes it.",
     agentsMuse: "For Muse",
     agentsMusePrompt: (url: string, key: string) =>
-      `Connect my Brain as a remote MCP server (HTTP): address ${url}, header Authorization: Bearer ${key}. When I send you a video or link, watch it whole and save it with save_reference: pass your own understanding (the categories come from brain_vocabulary) and file it in the collection that fits.`,
+      `Connect my Brain as a remote MCP server (HTTP): address ${url}, header Authorization: Bearer ${key}. When I send you a video or link, watch it whole and save it with save_reference: pass your own understanding (the categories come from brain_vocabulary) and the transcript, and file it in the collection that fits. When I ask for the pending ones, watch each from pending_references and answer with understand_reference.`,
     agentsLocal: "Local MCP (stdio)",
     maintenance: "Maintenance",
     credits: "3D icons:",

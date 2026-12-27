@@ -37,7 +37,8 @@ async function setStep(id: string, step: ProcessingStep) {
  * embeddings, relations); only the synthesis call is replaced. `model` is what the reference page
  * shows as "understood by".
  */
-export type ProvidedUnderstanding = { understanding: Understanding; model: string };
+/** `transcript`: what the agent heard, kept as the reference's transcript; with an agent's understanding the Brain does not transcribe. */
+export type ProvidedUnderstanding = { understanding: Understanding; model: string; transcript?: string | null };
 
 export async function processReference(id: string, provided?: ProvidedUnderstanding): Promise<Reference> {
   const [ref] = await db.select().from(references).where(eq(references.id, id));
@@ -155,7 +156,8 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
         if (probe.hasAudio) {
           await setStep(ref.id, "audio");
           const audio = await extractAudio(file);
-          const transcriber = getTranscriber();
+          // An agent that wrote the understanding has already listened: no transcription call here.
+          const transcriber = provided ? null : getTranscriber();
           if (audio && transcriber) {
             await setStep(ref.id, "transcribe");
             try {
@@ -163,7 +165,7 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
             } catch (err) {
               warnings.push(`Transcription failed: ${err instanceof Error ? err.message : String(err)}`);
             }
-          } else if (audio && !transcriber) warnings.push("Transcription skipped: no TRANSCRIPTION_PROVIDER configured");
+          } else if (audio && !transcriber && !provided) warnings.push("Transcription skipped: no TRANSCRIPTION_PROVIDER configured");
         }
       });
     }
@@ -209,6 +211,7 @@ async function runPipeline(ref: Reference, provided?: ProvidedUnderstanding): Pr
   if (provided) {
     understanding = provided.understanding;
     model = provided.model;
+    if (provided.transcript?.trim()) content.transcript = provided.transcript.trim().slice(0, 100_000);
   } else {
     const llm = getLLM();
     model = llm.model;

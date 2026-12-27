@@ -32,7 +32,7 @@ export const GET = withAuth(async (req: NextRequest) => {
 });
 
 /**
- * POST /api/references { input: url | text, note?, collectionId?, understanding?, model? } —
+ * POST /api/references { input: url | text, note?, collectionId?, understanding?, model?, transcript? } —
  * capture anything. With `understanding` (an agent that read the material itself, held to the
  * schema the model is), the Brain uses it instead of its own model call and runs every other step
  * now: the answer carries the finished reference. A duplicate is returned as it is; re-understand
@@ -51,6 +51,6 @@ export const POST = withAuth(async (req: NextRequest) => {
   }
   const { reference, duplicate } = await captureInput(body.input, { note: body.note, collectionId: body.collectionId, defer: Boolean(provided) });
   if (duplicate || !provided) return Response.json({ reference: toPublic(reference), duplicate }, { status: duplicate ? 200 : 201 });
-  const done = await processReference(reference.id, { understanding: provided, model: body.model?.trim() || "external" });
+  const done = await processReference(reference.id, { understanding: provided, model: body.model?.trim() || "external", transcript: body.transcript });
   return Response.json({ reference: toPublic(done), duplicate }, { status: done.status === "understood" ? 201 : 422 });
 });

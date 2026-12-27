@@ -319,13 +319,13 @@ export type SweepOptions = {
 /** `stopped`: "model" when Gemini (or another provider) was out of quota or overloaded. */
 export type SweepResult = { checked: number; reinterpreted: number; outcomes: Partial<Record<HealthOutcome, number>>; more: boolean; stopped?: "model" };
 
-/** One pass: checks due videos until the time budget runs out. `more` says whether some are left. */
 /**
  * Videos checked at once in a pass. One: Gemini's free tier allows 5 model requests a minute, and a
  * video can take two (transcript and understanding).
  */
 const CONCURRENCY = 1;
 
+/** One pass: checks due videos until the time budget runs out. `more` says whether some are left. */
 export async function sweepVideos(opts: SweepOptions): Promise<SweepResult> {
   const start = Date.now();
   const result: SweepResult = { checked: 0, reinterpreted: 0, outcomes: {}, more: false };

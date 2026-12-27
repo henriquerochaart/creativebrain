@@ -7,6 +7,7 @@ import { env } from "@/server/env";
 import { registerBrainTools, type BrainCall } from "@/mcp/tools";
 import * as search from "../search/route";
 import * as references from "../references/route";
+import * as pending from "../references/pending/route";
 import * as reference from "../references/[id]/route";
 import * as similar from "../references/[id]/similar/route";
 import * as understanding from "../references/[id]/understanding/route";
@@ -38,6 +39,7 @@ type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>>
 const ROUTES: [method: string, pattern: RegExp, handler: Handler][] = [
   ["GET", /^\/api\/search$/, search.GET],
   ["POST", /^\/api\/references$/, references.POST],
+  ["GET", /^\/api\/references\/pending$/, pending.GET],
   ["GET", /^\/api\/references\/(?<id>[^/]+)$/, reference.GET],
   ["GET", /^\/api\/references\/(?<id>[^/]+)\/similar$/, similar.GET],
   ["POST", /^\/api\/references\/(?<id>[^/]+)\/understanding$/, understanding.POST],
@@ -101,6 +103,7 @@ async function handle(req: NextRequest): Promise<Response> {
 const INSTRUCTIONS = [
   "The Brain is the user's private library of creative references (ads, campaigns, videos, sites, ideas), each one understood: what it is, why it matters, its mechanism, principles and categories.",
   "To save a video or link: save_reference with the URL. If you have watched it, pass your own `understanding` (call brain_vocabulary once for the subjects, formats and principles to choose from) and `collections` to file it; otherwise the Brain watches and understands it itself.",
+  "pending_references lists what still needs an understanding (failed, or videos the Brain never watched): watch each and answer with understand_reference. With your understanding, pass the `transcript` too; the Brain then calls no model of its own.",
   "Never invent an understanding for material you have not seen. To find references: search_references or think.",
 ].join(" ");
 

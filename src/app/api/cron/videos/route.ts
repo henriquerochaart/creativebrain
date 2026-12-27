@@ -13,8 +13,9 @@ export const maxDuration = 300;
  * daily share is small because on Gemini's free tier (20 requests a day) the routine would otherwise
  * use up what the day's captures need; raise it once billing is on.
  */
-const WEEKLY_REINTERPRET = Number(process.env.BRAIN_WEEKLY_REINTERPRET) || 60;
-const DAILY_REINTERPRET = Number(process.env.BRAIN_DAILY_REINTERPRET) || 3;
+const WEEKLY_REINTERPRET = count(process.env.BRAIN_WEEKLY_REINTERPRET, 60);
+/** 0 leaves every re-understanding to an agent (pending_references), and the check only looks. */
+const DAILY_REINTERPRET = count(process.env.BRAIN_DAILY_REINTERPRET, 3);
 const MAX_PASSES = 100;
 
 /**
@@ -45,6 +46,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (!(res instanceof Response) || res.status !== 202) console.warn(`[health] pass ${pass + 1} did not start (${res instanceof Response ? res.status : String(res)}); tomorrow's run picks up the rest`);
   });
   return Response.json({ started: true, pass }, { status: 202 });
+}
+
+function count(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return raw?.trim() && Number.isInteger(n) && n >= 0 ? n : fallback;
 }
 
 async function allowed(req: NextRequest): Promise<boolean> {

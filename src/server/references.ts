@@ -50,6 +50,42 @@ export async function listReferences(opts: { status?: string; limit?: number; of
     .offset(opts.offset ?? 0);
 }
 
+/** Why a reference is waiting for an agent's understanding. */
+export type PendingReason = "failed" | "not_watched" | "offline";
+
+/**
+ * The caller's references an agent could understand: failed ones, and videos the Brain never watched
+ * (understood from the caption, or the weekly check could not get the file again). Failed first.
+ */
+export async function pendingUnderstanding(limit = 20) {
+  const notWatched = sql`(${references.mediaType} = 'video' AND ${references.status} = 'understood'
+    AND coalesce((${references.metadata}->>'frames')::int, 0) = 0 AND coalesce(${references.content}->>'transcript', '') = '')`;
+  const offline = sql`(${references.metadata}->'health'->>'outcome' IN ('failed', 'unreachable'))`;
+  const rows = await db
+    .select({
+      id: references.id,
+      url: references.originalUrl,
+      platform: references.sourcePlatform,
+      mediaType: references.mediaType,
+      title: references.title,
+      status: references.status,
+      error: references.error,
+      caption: sql<string | null>`${references.content}->>'description'`,
+      notWatched: sql<boolean>`${notWatched}`,
+      offline: sql<boolean>`${offline}`,
+    })
+    .from(references)
+    .where(and(eq(references.userId, await userId()), sql`(${references.status} = 'failed' OR ${notWatched} OR ${offline})`))
+    .orderBy(sql`(${references.status} = 'failed') DESC`, desc(references.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 100));
+  return rows.map(({ notWatched: nw, offline: off, error, caption, ...r }) => ({
+    ...r,
+    why: (r.status === "failed" ? "failed" : nw ? "not_watched" : "offline") as PendingReason,
+    error: error?.slice(0, 200) ?? null,
+    caption: caption?.slice(0, 600) ?? null,
+  }));
+}
+
 export async function findByUrl(url: string): Promise<Reference | null> {
   const [row] = await db
     .select()

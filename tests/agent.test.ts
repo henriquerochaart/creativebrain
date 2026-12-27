@@ -6,31 +6,10 @@ import { agentToken, readAgentToken } from "@/lib/session";
 import { captureBody } from "@/server/validate";
 import { ProvidedUnderstandingSchema } from "@/server/ai/schemas";
 import { registerBrainTools } from "@/mcp/tools";
+import { understanding } from "./fixtures/understanding";
 
 const UID = "56a75215-622a-495c-b09b-82983fefc670";
 
-const understanding = {
-  title: "Brand — a vending machine that takes hugs",
-  brand: "Brand",
-  whatItIs: "A vending machine that dispenses drinks for hugs.",
-  whyInteresting: "Turns a transaction into a gesture.",
-  creativeMechanism: "Physical interaction → surprise → sharing",
-  coreIdea: "Pay with affection.",
-  summary: "Experiential stunt where a vending machine accepts hugs.",
-  concepts: ["exchange"],
-  tags: ["stunt"],
-  creativePrinciples: ["Participation"],
-  emotionalAttributes: ["delight"],
-  strategicAttributes: ["turns audience into media"],
-  subjects: ["Advertising"],
-  formats: ["Activation"],
-  brands: ["Brand"],
-  people: [],
-  audience: null,
-  language: "en",
-  sites: [],
-  visualAnalysis: { description: "A red machine.", environment: [], subjects: [], colors: [], typography: [], composition: [], motion: [], audio: [], onScreenText: [], narrative: [] },
-};
 
 describe("agent key", () => {
   it("vouches for the account and the session version it was shown with", async () => {
@@ -54,6 +33,10 @@ describe("capture with an agent's understanding", () => {
     const body = captureBody.safeParse({ input: "https://www.instagram.com/reel/ABC/", note: "for a pitch", understanding, model: "muse" });
     expect(body.success).toBe(true);
     expect(ProvidedUnderstandingSchema.safeParse(understanding).success).toBe(true);
+  });
+
+  it("takes the agent's transcript", () => {
+    expect(captureBody.safeParse({ input: "https://www.instagram.com/reel/ABC/", understanding, model: "muse", transcript: "Olha isso" }).success).toBe(true);
   });
 
   it("still accepts the app's own body", () => {
@@ -108,6 +91,18 @@ describe("MCP tools", () => {
     expect((calls[0].body as { understanding: unknown }).understanding).toMatchObject({ title: understanding.title });
     expect(calls.filter((c) => c.path === "/api/collections" && c.method === "POST")).toHaveLength(1);
     expect(calls.filter((c) => c.path.endsWith("/items")).map((c) => c.path)).toEqual(["/api/collections/c1/items", "/api/collections/c2/items"]);
+  });
+
+  it("lists what waits for an understanding, and sends the agent's transcript with its reading", async () => {
+    const pending = [{ id: "p1", url: "https://www.tiktok.com/@a/video/1", platform: "tiktok", mediaType: "video", title: "Stunt", why: "not_watched", error: null, caption: "A stunt" }];
+    const { client, calls } = await connect((path) => (path.startsWith("/api/references/pending") ? { references: pending } : { reference: ref }));
+    const list = await client.callTool({ name: "pending_references", arguments: { limit: 5 } });
+    const text = (list.content as { text: string }[])[0].text;
+    expect(text).toContain("p1 · tiktok video · never watched");
+    expect(text).toContain("https://www.tiktok.com/@a/video/1");
+    expect(calls[0].path).toBe("/api/references/pending?limit=5");
+    await client.callTool({ name: "understand_reference", arguments: { id: "p1", understanding, model: "muse", transcript: "Olha isso" } });
+    expect(calls[1]).toMatchObject({ path: "/api/references/p1/understanding", method: "POST", body: { model: "muse", transcript: "Olha isso" } });
   });
 
   it("hands an API refusal back to the agent as an error it can read", async () => {

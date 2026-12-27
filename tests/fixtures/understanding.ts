@@ -1,0 +1,23 @@
+/** An understanding as an agent writes it: every field the model's schema asks for. */
+export const understanding = {
+  title: "Brand — a vending machine that takes hugs",
+  brand: "Brand",
+  whatItIs: "A vending machine that dispenses drinks for hugs.",
+  whyInteresting: "Turns a transaction into a gesture.",
+  creativeMechanism: "Physical interaction → surprise → sharing",
+  coreIdea: "Pay with affection.",
+  summary: "Experiential stunt where a vending machine accepts hugs.",
+  concepts: ["exchange"],
+  tags: ["stunt"],
+  creativePrinciples: ["Participation"],
+  emotionalAttributes: ["delight"],
+  strategicAttributes: ["turns audience into media"],
+  subjects: ["Advertising"],
+  formats: ["Activation"],
+  brands: ["Brand"],
+  people: [],
+  audience: null,
+  language: "en",
+  sites: [],
+  visualAnalysis: { description: "A red machine.", environment: [], subjects: [], colors: [], typography: [], composition: [], motion: [], audio: [], onScreenText: [], narrative: [] },
+};

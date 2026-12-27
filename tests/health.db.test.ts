@@ -238,4 +238,48 @@ describe.skipIf(!url)("weekly video check (database)", () => {
     expect(row.status).toBe("failed");
     expect((row.metadata as { health?: { outcome: string } }).health?.outcome).toBe("deferred");
   });
+
+  it("lists for an agent what still needs an understanding, and only the caller's", async () => {
+    const { runAs } = await import("@/server/tenant");
+    const { pendingUnderstanding } = await import("@/server/references");
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`DELETE FROM "references"`);
+    const failed = await insert({ originalUrl: "https://www.instagram.com/reel/P1/", status: "failed", error: "Fetch failed" });
+    const caption = await insert({ originalUrl: "https://www.instagram.com/reel/P2/", ai: old, content: { description: "Only the caption" } });
+    await insert({ originalUrl: "https://www.instagram.com/reel/P3/", ai: old, metadata: { frames: 8 } });
+    await insert({ originalUrl: "https://www.instagram.com/reel/P4/", ai: old, content: { transcript: "Heard" } });
+    const offline = await insert({ originalUrl: "https://www.instagram.com/reel/P5/", ai: old, metadata: { frames: 8, health: { outcome: "unreachable", checkedAt: new Date().toISOString(), note: null } } });
+    const [{ id: other }] = await db.insert(schema.users).values({ email: "other@test", passwordHash: "x" }).returning({ id: schema.users.id });
+    await db.insert(schema.references).values({ userId: other, originalUrl: "https://www.instagram.com/reel/THEIRS/", sourcePlatform: "instagram", mediaType: "video", status: "failed" });
+
+    const list = await runAs(owner, () => pendingUnderstanding());
+    expect(list.map((r) => [r.id, r.why])).toEqual([
+      [failed.id, "failed"],
+      [offline.id, "offline"],
+      [caption.id, "not_watched"],
+    ]);
+    expect(list.find((r) => r.id === caption.id)?.caption).toBe("Only the caption");
+    expect((await runAs(other, () => pendingUnderstanding())).map((r) => r.url)).toEqual(["https://www.instagram.com/reel/THEIRS/"]);
+  });
+
+  it("with an agent's understanding and transcript, calls neither the Brain's model nor its transcriber", async () => {
+    const router = await import("@/server/ai/router");
+    const llm = vi.spyOn(router, "getLLM");
+    const transcriber = vi.spyOn(router, "getTranscriber");
+    const { processReference } = await import("@/server/pipeline/ingest");
+    const { ProvidedUnderstandingSchema } = await import("@/server/ai/schemas");
+    const reading = ProvidedUnderstandingSchema.parse((await import("./fixtures/understanding")).understanding);
+    const ref = await insert({ originalUrl: "https://www.instagram.com/reel/AGENT/", status: "queued" });
+    platform["https://www.instagram.com/reel/AGENT/"] = { mediaUrl: "https://cdn.test/agent.mp4", thumbnailUrl: "https://cdn.test/agent.png" };
+    files["https://cdn.test/agent.mp4"] = { data: video, mime: "video/mp4" };
+    files["https://cdn.test/agent.png"] = { data: png, mime: "image/png" };
+    const done = await processReference(ref.id, { understanding: reading, model: "muse", transcript: "O que se ouve" });
+    expect(done.status).toBe("understood");
+    expect((done.ai as { model?: string }).model).toBe("muse");
+    expect(done.content.transcript).toBe("O que se ouve");
+    expect(llm).not.toHaveBeenCalled();
+    expect(transcriber).not.toHaveBeenCalled();
+    llm.mockRestore();
+    transcriber.mockRestore();
+  });
 });
