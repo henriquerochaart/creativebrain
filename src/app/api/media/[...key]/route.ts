@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { references } from "@/server/db/schema";
-import { getStorage } from "@/server/storage";
+import { getFiles, getPictures } from "@/server/storage";
 import { getReference } from "@/server/references";
 import { NotSignedIn } from "@/server/tenant";
 
@@ -30,15 +30,21 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ key: strin
     throw err;
   }
 
-  const storage = getStorage();
-  let obj: Awaited<ReturnType<typeof storage.get>> = null;
+  let obj: { data: Buffer; mime: string } | null = null;
+  let fromDatabase = false;
   try {
-    // A driver with its own CDN (Vercel Blob): send the browser there. The browser keeps the
-    // redirect for a day, so a page full of thumbnails does not cost a lookup per image per view.
-    if (storage.locate) {
-      const direct = await storage.locate(path);
-      if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "private, max-age=86400" } });
-    } else obj = await storage.get(path);
+    // Thumbnails live in Postgres (storage/index.ts) and are served from their bytes.
+    obj = (await getPictures()?.get(path)) ?? null;
+    fromDatabase = obj !== null;
+    if (!obj) {
+      // A driver with its own CDN (Vercel Blob): send the browser there. The browser keeps the
+      // redirect for a day, so a page full of pictures does not cost a lookup per image per view.
+      const files = getFiles();
+      if (files.locate) {
+        const direct = await files.locate(path);
+        if (direct) return new Response(null, { status: 302, headers: { location: direct, "cache-control": "private, max-age=86400" } });
+      } else obj = await files.get(path);
+    }
   } catch (err) {
     // Storage refusing (a suspended store, an outage): the platform's picture below, not a 500.
     console.warn(`[media] storage did not answer for ${path}:`, err instanceof Error ? err.message : err);
@@ -47,7 +53,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ key: strin
     return new Response(new Uint8Array(obj.data), {
       headers: {
         "content-type": obj.mime,
-        "cache-control": "private, max-age=31536000, immutable",
+        // A thumbnail can be fetched again under the same key, so a day, not forever.
+        "cache-control": fromDatabase ? "private, max-age=86400" : "private, max-age=31536000, immutable",
         "content-length": String(obj.data.length),
         "x-content-type-options": "nosniff",
         // Opened on its own, an uploaded file must not run as a page of the app (an SVG with a

@@ -1,7 +1,6 @@
 import { NextRequest, after } from "next/server";
 import { healthReport, spentWithin, sweepVideos } from "@/server/health";
-import { authorizedUser } from "@/server/auth";
-import { ownerId } from "@/server/tenant";
+import { cronAllowed, passOn, whole } from "@/server/cron";
 import { withBase } from "@/lib/base-path";
 
 export const runtime = "nodejs";
@@ -29,11 +28,11 @@ const MAX_PASSES = 100;
  * videos not checked in six days are due. `?report=1` answers what the last week found.
  */
 export async function GET(req: NextRequest): Promise<Response> {
-  if (!(await allowed(req))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await cronAllowed(req))) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (req.nextUrl.searchParams.get("report") === "1") return Response.json(await healthReport());
 
   const pass = whole(req.nextUrl.searchParams.get("pass"), 0);
-  const credentials = pick(req.headers, ["authorization", "cookie"]);
+  const credentials = passOn(req.headers);
   after(async () => {
     // Counted from the records each pass, so daily runs share one weekly allowance.
     const left = Math.max(0, Math.min(WEEKLY_REINTERPRET - (await spentWithin(24 * 7)), DAILY_REINTERPRET - (await spentWithin(24))));
@@ -51,32 +50,4 @@ export async function GET(req: NextRequest): Promise<Response> {
 function count(raw: string | undefined, fallback: number): number {
   const n = Number(raw);
   return raw?.trim() && Number.isInteger(n) && n >= 0 ? n : fallback;
-}
-
-async function allowed(req: NextRequest): Promise<boolean> {
-  const secret = process.env.CRON_SECRET;
-  if (secret && same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return true;
-  const uid = await authorizedUser(req);
-  return uid !== null && uid === (await ownerId());
-}
-
-function whole(value: string | null, fallback: number): number {
-  const n = Number(value);
-  return value !== null && Number.isInteger(n) && n >= 0 ? n : fallback;
-}
-
-function pick(headers: Headers, names: string[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const name of names) {
-    const v = headers.get(name);
-    if (v) out[name] = v;
-  }
-  return out;
-}
-
-function same(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }

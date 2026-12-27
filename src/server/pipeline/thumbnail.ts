@@ -38,9 +38,14 @@ export async function refreshThumbnail(ref: Reference, opts: { image?: { data: B
   const [updated] = await db.update(references).set({ thumbnailUrl: stored.url, metadata, updatedAt: new Date() }).where(eq(references.id, ref.id)).returning();
   return { status: "stored", reference: updated };
 
+  /** Storage that does not answer (a suspended store) counts as not having it: fetch it again. */
   async function exists(key: string): Promise<boolean> {
-    if (storage.locate) return (await storage.locate(key)) !== null;
-    return (await storage.get(key)) !== null;
+    try {
+      if (storage.locate) return (await storage.locate(key)) !== null;
+      return (await storage.get(key)) !== null;
+    } catch {
+      return false;
+    }
   }
 }
 

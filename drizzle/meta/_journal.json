@@ -64,6 +64,13 @@
       "when": 1798329972852,
       "tag": "0008_health_retry_unavailable",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798340000000,
+      "tag": "0009_media_objects",
+      "breakpoints": true
     }
   ]
 }

@@ -156,6 +156,23 @@ export const references = pgTable(
   ],
 );
 
+/**
+ * Pictures kept in Postgres: every reference's thumbnail, made small (storage/index.ts). Vercel
+ * Blob's free tier suspended the store once and took every picture with it; a few dozen KB per
+ * reference sit comfortably in the database, which the app cannot run without anyway. Larger files
+ * (videos, uploads) stay with the storage driver. Goes with its reference.
+ */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+export const mediaObjects = pgTable("media_objects", {
+  key: text("key").primaryKey(),
+  referenceId: uuid("reference_id").references(() => references.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  bytes: integer("bytes").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const collections = pgTable(
   "collections",
   {
