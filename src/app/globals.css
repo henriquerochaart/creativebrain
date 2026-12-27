@@ -29,6 +29,7 @@
   --color-pink: var(--pink);
   --color-pink-deep: var(--pink-deep);
   --color-pink-soft: var(--pink-soft);
+  --color-purple: var(--purple);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -58,6 +59,7 @@
   --accent-ink: var(--pink-deep);
   --danger: #d70015; /* systemRed, accessible: #ff3b30 is 3.5:1 as text and under white text */
   --success: #34c759; /* systemGreen */
+  --purple: #af52de; /* systemPurple: principles in the graph */
   --warning: #ff9500; /* systemOrange */
   --material: rgba(255, 255, 255, 0.72); /* regular material, under backdrop blur */
   --material-thick: rgba(249, 249, 249, 0.9); /* thick material: the tab bar, which text scrolls under */
@@ -79,6 +81,7 @@
     --accent-ink: var(--pink-soft);
     --danger: #ff453a;
     --success: #30d158;
+    --purple: #bf5af2;
     --warning: #ff9f0a;
     --material: rgba(30, 30, 30, 0.72);
     --material-thick: rgba(28, 28, 30, 0.9);

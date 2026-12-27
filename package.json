@@ -26,6 +26,7 @@
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@vercel/blob": "2.8.2",
     "clsx": "^2.1.1",
+    "d3-force": "^3.0.1",
     "drizzle-orm": "^0.45.2",
     "lucide-react": "^1.41.0",
     "next": "^15.5.25",
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "@types/d3-force": "^3.0.10",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.18",
