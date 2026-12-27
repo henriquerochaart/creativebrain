@@ -28,6 +28,7 @@
   --color-accent-ink: var(--accent-ink);
   --color-pink: var(--pink);
   --color-pink-deep: var(--pink-deep);
+  --color-pink-soft: var(--pink-soft);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -45,11 +46,13 @@
   --line: #e5e5ea; /* systemGray5, hairlines */
   --fill: rgba(118, 118, 128, 0.12); /* tertiarySystemFill: search fields, gray buttons, segment tracks */
   --fill-2: rgba(120, 120, 128, 0.2); /* systemFill: hover / pressed */
-  /* The tint is the mascot's pink, measured from the Brain render (body #f17183): its highlight
-     for fills, with dark text on it (9.4:1), and its shadow for text in the tint, which reads at
-     5.7:1 on white. Dark mode writes tinted text in the highlight instead. */
-  --pink: #ffa9b7;
-  --pink-deep: #b23d4c;
+  /* The tint is a red pink, #ff6270 (Henrique's pick, near the mascot's body #f17183): fills carry
+     dark text on it (5.9:1; white would be 2.9:1). Text in the tint is its shade, same hue: 6.7:1 on
+     white, 4.9:1 on the login card's wash and 4.7:1 on the selected tab. Dark mode writes tinted text
+     in a lighter tint of it, 4.9:1 on the selected tab and 9.8:1 on black. */
+  --pink: #ff6270;
+  --pink-deep: #ab2b36;
+  --pink-soft: #ff919b;
   --accent: var(--pink);
   --on-accent: #1c1c1e;
   --accent-ink: var(--pink-deep);
@@ -73,7 +76,7 @@
     --line: #38383a;
     --fill: rgba(118, 118, 128, 0.24);
     --fill-2: rgba(120, 120, 128, 0.36);
-    --accent-ink: var(--pink);
+    --accent-ink: var(--pink-soft);
     --danger: #ff453a;
     --success: #30d158;
     --warning: #ff9f0a;
@@ -226,8 +229,6 @@ select:focus-visible {
    its own, with Brain, and the two would fight. */
 @media (pointer: coarse) { html, body { overscroll-behavior-y: none; } }
 
-/* Login and Register: a light pink wash behind the form's window, strongest at the top. Mixed
-   into paper, so it stays a tint in dark mode too. */
 /* Login, Register and the password screens: Brain's pink as a flat tint, the card on a phone and
    the right half on a desktop. */
 .auth-tint {
